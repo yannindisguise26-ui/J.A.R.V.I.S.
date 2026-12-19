@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>My Jarvis</title>
+<style>
+:root{
+  --c:#00d4ff; --bg:#060b10; --panel:rgba(2,22,32,.62);
+  --line:rgba(0,212,255,.28); --txt:#bff4ff; --dim:#5fa6b8;
+  --warn:#ff5a46; --ok:#3dffb0;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:calc(100vh / 62)}
+html,body{
+  margin:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:"Roboto Condensed","Arial Narrow",Roboto,"Segoe UI",sans-serif;
+  -webkit-user-select:none;user-select:none;
+}
+input{-webkit-user-select:text;user-select:text}
+::-webkit-scrollbar{display:none}
+
+#bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse at 50% 50%,rgba(0,150,200,.22) 0%,rgba(0,60,90,.10) 38%,rgba(0,0,0,0) 72%),
+    linear-gradient(rgba(0,212,255,.045) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg,rgba(0,212,255,.045) 1px,transparent 1px) 0 0/40px 40px,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.6 0 0 0 0 0.8 0 0 0 0 1 0 0 0 0.12 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    #060b10;
+}
+#bg::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.65) 100%);
+}
+
+#app{position:relative;z-index:1;display:grid;grid-template-rows:3.2rem 1fr;width:100vw;height:100vh}
+
+/* ---------- top bar ---------- */
+#bar{
+  display:flex;align-items:center;gap:1.4rem;padding:0 1rem;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(0,40,60,.65),rgba(0,10,16,.55));
+}
+.brand{font-weight:800;letter-spacing:.3em;color:var(--c);text-shadow:0 0 8px var(--c);font-size:1.2rem;white-space:nowrap}
+.clock{display:flex;align-items:baseline;gap:.7rem;white-space:nowrap}
+#time{font-size:1.8rem;font-weight:700;letter-spacing:.08em;text-shadow:0 0 8px rgba(0,212,255,.7)}
+#date{color:var(--dim);letter-spacing:.12em;font-size:1rem}
+.sp{flex:1}
+.stat{display:flex;flex-direction:column;line-height:1.1;min-width:5.5rem;white-space:nowrap}
+.stat > span{font-size:.7rem;letter-spacing:.22em;color:var(--dim)}
+.stat > b{font-size:1.1rem;color:var(--txt);letter-spacing:.06em;font-weight:700}
+.bb{display:inline-block;width:2rem;height:.8rem;border:1px solid var(--c);vertical-align:middle;position:relative;margin-right:.35rem}
+.bb > span{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c);box-shadow:0 0 6px var(--c)}
+.bb.low > span{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.chg{color:var(--ok);font-style:normal;font-size:.85rem;letter-spacing:.1em}
+#muteBtn{
+  font:inherit;font-weight:700;letter-spacing:.14em;font-size:.95rem;color:var(--c);
+  background:rgba(0,212,255,.08);border:1px solid var(--c);padding:.45rem .9rem;border-radius:.25rem;
+}
+#muteBtn:active{background:rgba(0,212,255,.4)}
+#muteBtn.warn{color:var(--warn);border-color:var(--warn);background:rgba(255,90,70,.12)}
+
+/* ---------- main layout ---------- */
+main{display:grid;grid-template-columns:23% 1fr 23%;gap:.8rem;padding:.8rem;min-height:0;min-width:0}
+.col{display:flex;flex-direction:column;gap:.8rem;min-height:0;min-width:0}
+#center{position:relative;min-width:0;min-height:0}
+#reactor{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.panel{
+  position:relative;background:var(--panel);border:1px solid var(--line);
+  padding:.7rem .8rem;border-radius:.3rem;display:flex;flex-direction:column;min-height:0;
+}
+.panel::before,.panel::after{content:"";position:absolute;width:.9rem;height:.9rem;border:2px solid var(--c);pointer-events:none}
+.panel::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+.panel::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+.panel.flashPanel{animation:flashPanel 1.2s ease-out}
+@keyframes flashPanel{0%{box-shadow:0 0 0 rgba(0,212,255,0)}30%{box-shadow:0 0 22px rgba(0,212,255,.9);border-color:var(--c)}100%{box-shadow:0 0 0 rgba(0,212,255,0)}}
+.ph{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;letter-spacing:.2em;color:var(--c);font-weight:700;margin-bottom:.5rem;text-transform:uppercase;white-space:nowrap}
+.ph small{color:var(--dim);letter-spacing:.1em;font-weight:400;font-size:.8rem}
+.grow{flex:1}
+
+/* ---------- wifi ---------- */
+.wf{display:flex;align-items:center;gap:.9rem}
+.sigbars{display:flex;align-items:flex-end;gap:.25rem;height:2.4rem}
+.sigbars i{display:block;width:.5rem;background:rgba(0,212,255,.18)}
+.sigbars i:nth-child(1){height:25%}.sigbars i:nth-child(2){height:50%}.sigbars i:nth-child(3){height:75%}.sigbars i:nth-child(4){height:100%}
+.sigbars i.on{background:var(--c);box-shadow:0 0 6px var(--c)}
+.wf .big{font-size:2rem;font-weight:700;text-shadow:0 0 8px rgba(0,212,255,.6)}
+.wfsub{color:var(--dim);font-size:.85rem;letter-spacing:.14em}
+
+/* ---------- todo ---------- */
+.addrow{display:flex;gap:.4rem;margin-bottom:.5rem}
+.addrow input{
+  flex:1;min-width:0;font:inherit;font-size:1rem;color:var(--txt);background:rgba(0,0,0,.35);
+  border:1px solid var(--line);border-radius:.2rem;padding:.4rem .5rem;outline:none;
+}
+.addrow input:focus{border-color:var(--c)}
+.addrow button{
+  font:inherit;font-weight:700;letter-spacing:.1em;color:var(--c);background:rgba(0,212,255,.1);
+  border:1px solid var(--c);border-radius:.2rem;padding:0 .8rem;
+}
+.addrow button:active{background:rgba(0,212,255,.45)}
+#todoList{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow-y:auto}
+#todoList li{display:flex;align-items:center;gap:.6rem;padding:.45rem .2rem;border-bottom:1px dashed rgba(0,212,255,.15);font-size:1.05rem}
+#todoList li.empty{color:var(--dim);justify-content:center;border:none;letter-spacing:.08em}
+.chk{width:1.2rem;height:1.2rem;border:2px solid var(--c);border-radius:.2rem;flex:none;position:relative}
+li.done .chk{background:var(--c);box-shadow:0 0 6px var(--c)}
+li.done .chk::after{content:"";position:absolute;left:.3rem;top:.02rem;width:.28rem;height:.6rem;border:solid #02222c;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tx{flex:1;word-break:break-word}
+li.done .tx{text-decoration:line-through;color:var(--dim)}
+.del{font:inherit;color:var(--warn);background:none;border:none;font-size:1.2rem;padding:0 .4rem}
+
+/* ---------- launcher ---------- */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.tile{
+  font:inherit;color:var(--txt);background:rgba(0,212,255,.07);border:1px solid var(--line);border-radius:.25rem;
+  padding:.55rem .2rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.9rem;letter-spacing:.06em;
+}
+.tile .ic{font-size:1.5rem;color:var(--c);text-shadow:0 0 8px var(--c);line-height:1.1}
+.tile:active{background:rgba(0,212,255,.38)}
+
+/* ---------- weather ---------- */
+.wxMain{display:flex;align-items:center;gap:.9rem}
+#wxTemp{font-size:3.6rem;font-weight:700;line-height:1;text-shadow:0 0 12px rgba(0,212,255,.7);cursor:pointer;white-space:nowrap}
+#wxCond{font-size:1.2rem;font-weight:700;letter-spacing:.08em}
+#wxDet{color:var(--dim);font-size:.85rem;letter-spacing:.06em;margin-top:.2rem}
+.wxDays{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
+.wxDays > div{border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.4rem .5rem;border-radius:.2rem}
+.wxDays span{display:block;font-size:.7rem;letter-spacing:.2em;color:var(--dim)}
+.wxDays b{display:block;font-size:1.1rem}
+.wxDays small{display:block;color:var(--dim);font-size:.8rem}
+#wxLocBtn{cursor:pointer}
+#cityIn{
+  display:none;width:100%;font:inherit;font-size:1rem;color:var(--txt);background:rgba(0,0,0,.45);
+  border:1px solid var(--c);border-radius:.2rem;padding:.35rem .5rem;margin-bottom:.5rem;outline:none;
+}
+
+/* ---------- log ---------- */
+#logList{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden}
+#logList li{display:flex;gap:.6rem;font-size:.95rem;padding:.25rem 0;border-bottom:1px dashed rgba(0,212,255,.12);white-space:nowrap}
+#logList li i{font-style:normal;color:var(--dim);flex:none}
+#logList li span{overflow:hidden;text-overflow:ellipsis}
+#logList li:first-child span{color:var(--c)}
+
+/* ---------- graph / now playing ---------- */
+#graph{display:flex;align-items:flex-end;gap:.18rem;height:4rem}
+#graph i{flex:1;height:10%;background:linear-gradient(0deg,#00d4ff,#0a6f8f);box-shadow:0 0 4px rgba(0,212,255,.6);transition:height .14s linear}
+#graph i.aud{background:linear-gradient(0deg,#4aa8ff,#1b3f9a)}
+.gl{display:flex;justify-content:space-around;font-size:.7rem;letter-spacing:.3em;color:var(--dim);margin:.2rem 0 .5rem}
+.np{display:flex;align-items:center;gap:.7rem;border:1px solid var(--line);background:rgba(0,0,0,.3);padding:.4rem .6rem;border-radius:.2rem}
+.np .note{font-size:1.4rem;color:var(--c);text-shadow:0 0 8px var(--c)}
+.np .nt{flex:1;min-width:0;line-height:1.15}
+.np .nt b{display:block;font-size:.95rem;letter-spacing:.1em;white-space:nowrap}
+.np .nt small{color:var(--dim);font-size:.75rem;letter-spacing:.08em}
+.npBar{width:30%;height:.35rem;background:rgba(0,212,255,.15);position:relative;overflow:hidden}
+.npBar i{position:absolute;left:0;top:0;bottom:0;width:30%;background:var(--c);box-shadow:0 0 6px var(--c)}
+.np.active .npBar i{animation:npSlide 2.4s linear infinite}
+@keyframes npSlide{0%{left:-30%}100%{left:100%}}
+
+/* ---------- reactor svg ---------- */
+.spin{transform-box:view-box;transform-origin:50% 50%;animation:spin 60s linear infinite}
+.spin.s2{animation-duration:90s;animation-direction:reverse}
+.spin.s3{animation-duration:45s}
+.spin.s4{animation-duration:28s;animation-direction:reverse}
+.spin.s5{animation-duration:20s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ring{fill:none;stroke:var(--c)}
+.tk{stroke:rgba(0,212,255,.55);stroke-width:1.2}
+.tk.major{stroke:#00d4ff;stroke-width:2.2}
+.node{fill:#0a1218;stroke:url(#metal);stroke-width:2.5}
+.nodeDot{fill:#00d4ff}
+.rbtn{cursor:pointer}
+.rbtn path{fill:rgba(0,212,255,.10);stroke:#00d4ff;stroke-width:1.5;stroke-opacity:.75}
+.rbtn:active path,.rbtn.flash path{fill:rgba(0,212,255,.5)}
+.rbtn.on path{fill:rgba(255,90,70,.35);stroke:#ff5a46}
+.lbl{fill:#bff4ff;font-family:"Roboto Condensed","Arial Narrow",Roboto,sans-serif;font-weight:700;font-size:17px;letter-spacing:1px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.ct{fill:#e6fbff;text-anchor:middle;font-family:"Roboto Condensed","Arial Narrow",Roboto,sans-serif;pointer-events:none}
+.ct.tiny{font-size:13px;letter-spacing:5px;fill:#7fdcf2}
+.ct.big{font-size:44px;font-weight:700;letter-spacing:2px}
+.ct.mid{font-size:19px;letter-spacing:5px;fill:#9fe9ff}
+.ct.sm{font-size:15px;letter-spacing:4px;fill:#00d4ff;font-weight:700}
+.coreCircle{animation:breathe 4s ease-in-out infinite alternate}
+@keyframes breathe{from{opacity:.75}to{opacity:1}}
+.pulse{fill:none;stroke:#00d4ff;stroke-width:4;opacity:0;transform-box:fill-box;transform-origin:center}
+#reactor.listening .pulse{animation:pulse 2.1s ease-out infinite}
+#reactor.listening .pulse:nth-of-type(2){animation-delay:.7s}
+#reactor.listening .pulse:nth-of-type(3){animation-delay:1.4s}
+@keyframes pulse{0%{transform:scale(1);opacity:.95}100%{transform:scale(2.35);opacity:0}}
+#reactor.listening .coreCircle{animation:listenGlow .6s ease-in-out infinite alternate}
+@keyframes listenGlow{from{opacity:.8}to{opacity:1;stroke-width:6}}
+#reactor.listening #cStatus{fill:#ffffff}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+
+<div id="app">
+  <header id="bar">
+    <div class="brand">MY JARVIS</div>
+    <div class="clock"><b id="time">00:00:00</b><span id="date">--</span></div>
+    <div class="sp"></div>
+    <div class="stat"><span>BATTERY</span><b><span class="bb" id="bb"><span id="bbFill"></span></span><em id="battPct" style="font-style:normal">--%</em> <em class="chg" id="battChg"></em></b></div>
+    <div class="stat"><span>NETWORK</span><b id="topWifi">--</b></div>
+    <div class="stat"><span>RAM</span><b id="topRam">--%</b></div>
+    <div class="stat"><span>STORAGE</span><b id="topStore">--</b></div>
+    <button id="muteBtn" type="button"><span id="muteTxt">SOUND ON</span></button>
+  </header>
+
+  <main>
+    <!-- LEFT -->
+    <section class="col" id="left">
+      <div class="panel" id="wifiCard">
+        <div class="ph"><span>Wi-Fi Link</span><small id="wfState">--</small></div>
+        <div class="wf">
+          <div class="sigbars" id="sigbars"><i></i><i></i><i></i><i></i></div>
+          <div>
+            <div class="big" id="wfPct">--%</div>
+            <div class="wfsub" id="wfSub">SCANNING</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel grow" id="todoCard">
+        <div class="ph"><span>Task Queue</span><small id="todoCount">0 OPEN</small></div>
+        <div class="addrow">
+          <input id="todoIn" type="text" maxlength="80" placeholder="New task, sir..." autocomplete="off">
+          <button id="todoAdd" type="button">ADD</button>
+        </div>
+        <ul id="todoList"></ul>
+      </div>
+
+      <div class="panel" id="launchCard">
+        <div class="ph"><span>Quick Launch</span><small>TAP TO OPEN</small></div>
+        <div class="tiles">
+          <button class="tile" type="button" data-app="youtube" data-say="Opening YouTube, sir." data-label="YOUTUBE"><span class="ic">&#9654;&#xFE0E;</span>YouTube</button>
+          <button class="tile" type="button" data-app="chrome" data-say="Opening Chrome, sir." data-label="CHROME"><span class="ic">&#9673;&#xFE0E;</span>Chrome</button>
+          <button class="tile" type="button" data-app="files" data-say="Opening files, sir." data-label="FILES"><span class="ic">&#9636;&#xFE0E;</span>Files</button>
+          <button class="tile" type="button" data-app="camera" data-say="Opening camera, sir." data-label="CAMERA"><span class="ic">&#9678;&#xFE0E;</span>Camera</button>
+          <button class="tile" type="button" data-app="calculator" data-say="Opening calculator, sir." data-label="CALCULATOR"><span class="ic">&#9638;&#xFE0E;</span>Calculator</button>
+          <button class="tile" type="button" data-app="settings" data-say="Opening settings, sir." data-label="SETTINGS"><span class="ic">&#9881;&#xFE0E;</span>Settings</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER -->
+    <section id="center">
+      <svg id="reactor" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#bff4ff" stop-opacity="0.95"/>
+            <stop offset="35%" stop-color="#00d4ff" stop-opacity="0.6"/>
+            <stop offset="100%" stop-color="#003a4d" stop-opacity="0.2"/>
+          </radialGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#9aa6b0"/>
+            <stop offset="0.35" stop-color="#2a343c"/>
+            <stop offset="0.6" stop-color="#6b7882"/>
+            <stop offset="1" stop-color="#1a2128"/>
+          </linearGradient>
+          <filter id="glow" x="-25%" y="-25%" width="150%" height="150%">
+            <feGaussianBlur stdDeviation="3" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowBig" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="9" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- backing disc and bezel -->
+        <circle cx="400" cy="400" r="372" fill="rgba(0,12,18,0.78)"/>
+        <circle cx="400" cy="400" r="385" fill="none" stroke="url(#metal)" stroke-width="14"/>
+        <circle cx="400" cy="400" r="393" fill="none" stroke="#00d4ff" stroke-opacity="0.28" stroke-width="1"/>
+        <circle cx="400" cy="400" r="377" fill="none" stroke="#000" stroke-opacity="0.6" stroke-width="2"/>
+        <g id="nodes"></g>
+        <circle cx="400" cy="400" r="356" fill="none" stroke="#00d4ff" stroke-opacity="0.35" stroke-width="1"/>
+        <circle cx="400" cy="400" r="296" fill="none" stroke="#00d4ff" stroke-opacity="0.35" stroke-width="1"/>
+
+        <!-- rotating rings -->
+        <g class="spin s1" filter="url(#glow)">
+          <circle class="ring" cx="400" cy="400" r="282" pathLength="360" stroke-width="3" stroke-dasharray="40 5" stroke-opacity="0.9"/>
+        </g>
+        <g class="spin s2"><g id="ticks"></g></g>
+        <g class="spin s3" filter="url(#glow)">
+          <circle class="ring" cx="400" cy="400" r="238" pathLength="360" stroke-width="10" stroke-dasharray="50 10" stroke-opacity="0.75"/>
+        </g>
+        <g class="spin s4" filter="url(#glow)">
+          <circle class="ring" cx="400" cy="400" r="205" pathLength="360" stroke-width="4" stroke-dasharray="100 20 60 20 100 20 20 20"/>
+        </g>
+        <circle class="ring" cx="400" cy="400" r="172" stroke-width="1" stroke-opacity="0.5"/>
+        <g class="spin s5">
+          <circle class="ring" cx="400" cy="400" r="150" pathLength="360" stroke-width="5" stroke-dasharray="10 35" stroke-opacity="0.85"/>
+        </g>
+
+        <!-- listening pulses -->
+        <circle class="pulse" cx="400" cy="400" r="130"/>
+        <circle class="pulse" cx="400" cy="400" r="130"/>
+        <circle class="pulse" cx="400" cy="400" r="130"/>
+
+        <!-- radial buttons -->
+        <g id="btns"></g>
+
+        <!-- core -->
+        <g id="coreBtn" style="cursor:pointer">
+          <circle class="coreCircle" cx="400" cy="400" r="128" fill="url(#coreGlow)" stroke="#00d4ff" stroke-width="3" filter="url(#glowBig)"/>
+          <circle cx="400" cy="400" r="112" fill="rgba(0,18,28,0.6)" stroke="rgba(190,244,255,0.5)" stroke-width="1"/>
+          <text class="ct tiny" x="400" y="352">J.A.R.V.I.S</text>
+          <text class="ct big" id="cDate" x="400" y="402">--</text>
+          <text class="ct mid" id="cDay" x="400" y="432">--</text>
+          <text class="ct sm" id="cStatus" x="400" y="460">ONLINE</text>
+          <circle cx="400" cy="400" r="128" fill="transparent"/>
+        </g>
+      </svg>
+    </section>
+
+    <!-- RIGHT -->
+    <section class="col" id="right">
+      <div class="panel" id="wxCard">
+        <div class="ph"><span id="wxLocBtn"><span id="wxLoc">LOCATING...</span> &#9998;&#xFE0E;</span><small id="wxNote">OPEN-METEO</small></div>
+        <input id="cityIn" type="text" maxlength="60" placeholder="Type a city, press Enter" autocomplete="off">
+        <div class="wxMain">
+          <div id="wxTemp">--&deg;</div>
+          <div>
+            <div id="wxCond">--</div>
+            <div id="wxDet">--</div>
+          </div>
+        </div>
+        <div class="wxDays">
+          <div><span>TODAY</span><b id="wxT0">--</b><small id="wxS0">--</small></div>
+          <div><span>TOMORROW</span><b id="wxT1">--</b><small id="wxS1">--</small></div>
+        </div>
+      </div>
+
+      <div class="panel grow" id="logCard">
+        <div class="ph"><span>Jarvis Activity Log</span><small id="logCount">0</small></div>
+        <ul id="logList"></ul>
+      </div>
+
+      <div class="panel" id="audioCard">
+        <div class="ph"><span>Net / Audio</span><small id="audSub">IDLE</small></div>
+        <div id="graph"></div>
+        <div class="gl"><span>NET</span><span>AUDIO</span></div>
+        <div class="np" id="np">
+          <div class="note">&#9835;&#xFE0E;</div>
+          <div class="nt"><b id="npTitle">NOW PLAYING</b><small id="npSub">NO ACTIVE MEDIA</small></div>
+          <div class="npBar"><i></i></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var A = window.JarvisAndroid || null;
+function $(id){return document.getElementById(id);}
+function pad(n){return (n<10?'0':'')+n;}
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function speak(t){try{if(A)A.speak(t);}catch(e){}}
+
+var DAYS=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+var MONS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+/* ---------------- SVG build ---------------- */
+var NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){
+  var e=document.createElementNS(NS,tag);
+  for(var k in attrs){e.setAttribute(k,attrs[k]);}
+  if(parent)parent.appendChild(e);
+  return e;
+}
+function pol(r,deg){var a=deg*Math.PI/180;return [400+r*Math.cos(a),400+r*Math.sin(a)];}
+function f(n){return n.toFixed(2);}
+function sector(r1,r2,a1,a2){
+  var p1=pol(r2,a1),p2=pol(r2,a2),p3=pol(r1,a2),p4=pol(r1,a1);
+  return 'M'+f(p1[0])+' '+f(p1[1])+' A'+r2+' '+r2+' 0 0 1 '+f(p2[0])+' '+f(p2[1])+
+         ' L'+f(p3[0])+' '+f(p3[1])+' A'+r1+' '+r1+' 0 0 0 '+f(p4[0])+' '+f(p4[1])+' Z';
+}
+(function buildReactor(){
+  var tg=$('ticks'),i;
+  for(i=0;i<120;i++){
+    var major=(i%5===0);
+    var a=pol(major?246:252,i*3),b=pol(267,i*3);
+    el('line',{x1:f(a[0]),y1:f(a[1]),x2:f(b[0]),y2:f(b[1]),'class':major?'tk major':'tk'},tg);
+  }
+  var ng=$('nodes');
+  for(i=0;i<12;i++){
+    var p=pol(385,i*30);
+    el('circle',{cx:f(p[0]),cy:f(p[1]),r:7,'class':'node'},ng);
+    el('circle',{cx:f(p[0]),cy:f(p[1]),r:2.6,'class':'nodeDot'},ng);
+  }
+  var bg=$('btns');
+  function mk(name,c){
+    var g=el('g',{'class':'rbtn','data-cmd':name},bg);
+    el('path',{d:sector(300,352,c-12,c+12)},g);
+    var p=pol(326,c);
+    var t=el('text',{x:f(p[0]),y:f(p[1]),'class':'lbl'},g);
+    t.textContent=name;
+  }
+  var L=['APPS','DOCS','CTRL','DESK','SYS'],R=['WIFI','CHRM','MUTE','CAM','SET'];
+  L.forEach(function(n,i){mk(n,180+(2-i)*26);});
+  R.forEach(function(n,i){mk(n,(i-2)*26);});
+})();
+
+/* ---------------- clock ---------------- */
+function tickClock(){
+  var d=new Date();
+  $('time').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  $('date').textContent=DAYS[d.getDay()].slice(0,3)+' '+MONS[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();
+  $('cDay').textContent=DAYS[d.getDay()];
+  $('cDate').textContent=MONS[d.getMonth()]+' '+pad(d.getDate());
+}
+tickClock();
+setInterval(tickClock,1000);
+
+/* ---------------- activity log ---------------- */
+var logs=lsGet('jarvis_log',[]);
+if(!Array.isArray(logs))logs=[];
+function renderLog(){
+  var ul=$('logList');
+  ul.textContent='';
+  logs.slice(0,8).forEach(function(e){
+    var li=document.createElement('li');
+    var i=document.createElement('i');i.textContent=e.t;
+    var s=document.createElement('span');s.textContent=e.m;
+    li.appendChild(i);li.appendChild(s);ul.appendChild(li);
+  });
+  $('logCount').textContent=logs.length+' EVENTS';
+}
+function addLog(msg){
+  var d=new Date();
+  logs.unshift({t:pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()),m:msg});
+  logs=logs.slice(0,30);
+  lsSet('jarvis_log',logs);
+  renderLog();
+}
+
+/* ---------------- device stats ---------------- */
+var last=null,lastMuted=false;
+var DEMO={battery:78,charging:false,ramPct:54,ramUsedGb:3.2,ramTotalGb:6,storageFreeGb:48.2,storageTotalGb:128,
+  network:'wifi',wifiConnected:true,wifiSignal:72,muted:false,volume:60,musicActive:false};
+function getStats(){
+  if(!A)return DEMO;
+  try{return JSON.parse(A.getDeviceStats());}catch(e){return null;}
+}
+function setMuted(m){
+  lastMuted=!!m;
+  $('muteTxt').textContent=m?'MUTED':'SOUND ON';
+  $('muteBtn').classList.toggle('warn',!!m);
+  var b=document.querySelector('.rbtn[data-cmd="MUTE"]');
+  if(b)b.classList.toggle('on',!!m);
+}
+function updateStats(s){
+  if(!s||s.error)return;
+  last=s;
+  var bp=s.battery;
+  $('battPct').textContent=(bp>=0?bp:'--')+'%';
+  $('bbFill').style.width=(bp>=0?bp:0)+'%';
+  $('bb').classList.toggle('low',bp>=0&&bp<20&&!s.charging);
+  $('battChg').textContent=s.charging?'CHARGING':'';
+  var net=s.wifiConnected?('WI-FI '+s.wifiSignal+'%'):(s.network==='mobile'?'MOBILE':(s.network==='ethernet'?'ETHERNET':(s.network==='none'?'OFFLINE':'ONLINE')));
+  $('topWifi').textContent=net;
+  $('topRam').textContent=s.ramPct+'%';
+  $('topStore').textContent=s.storageFreeGb+' GB FREE';
+  setMuted(s.muted);
+
+  var bars=$('sigbars').children,sig=s.wifiConnected?s.wifiSignal:0,k;
+  for(k=0;k<4;k++){bars[k].classList.toggle('on',s.wifiConnected&&sig>=(k===0?1:k*25));}
+  $('wfPct').textContent=s.wifiConnected?(sig+'%'):'--';
+  $('wfState').textContent=s.wifiConnected?'CONNECTED':'NO WI-FI';
+  $('wfSub').textContent=s.wifiConnected?(sig>=75?'EXCELLENT':sig>=50?'GOOD':sig>=25?'FAIR':'WEAK'):(s.network==='none'?'OFFLINE':'USING '+String(s.network).toUpperCase());
+
+  var act=!!s.musicActive&&!s.muted;
+  $('np').classList.toggle('active',act);
+  $('npTitle').textContent=act?'MEDIA PLAYING':'NOW PLAYING';
+  $('npSub').textContent=s.muted?'AUDIO MUTED':(act?'AUDIO OUTPUT ACTIVE':'NO ACTIVE MEDIA');
+  $('audSub').textContent=s.muted?'MUTED':('VOL '+s.volume+'%');
+}
+function refresh(){updateStats(getStats());}
+refresh();
+setInterval(refresh,3000);
+
+/* ---------------- audio / network graph ---------------- */
+var graph=$('graph'),gbars=[];
+(function(){
+  for(var i=0;i<28;i++){var b=document.createElement('i');if(i>=14)b.className='aud';graph.appendChild(b);gbars.push(b);}
+})();
+setInterval(function(){
+  var sig=(last&&last.wifiConnected)?last.wifiSignal:6;
+  var act=!!(last&&last.musicActive&&!last.muted);
+  for(var i=0;i<gbars.length;i++){
+    var h;
+    if(i<14){h=8+(sig/100)*30+Math.random()*(12+sig*0.45);}
+    else{h=act?(30+Math.random()*70):(6+Math.random()*8);}
+    gbars[i].style.height=Math.min(100,h)+'%';
+  }
+},150);
+
+/* ---------------- commands ---------------- */
+function openApp(target,say,label){
+  addLog('OPEN '+label);
+  speak(say);
+  try{
+    if(A)A.openApp(target);
+    else addLog('BRIDGE UNAVAILABLE');
+  }catch(e){addLog('OPEN FAILED: '+label);}
+}
+function doMute(){
+  var m;
+  try{m=A?A.toggleMute():!lastMuted;}catch(e){return;}
+  setMuted(m);
+  addLog(m?'AUDIO MUTED':'AUDIO RESTORED');
+  speak(m?'Audio muted, sir.':'Audio restored, sir.');
+  setTimeout(refresh,400);
+}
+function sysReport(){
+  refresh();
+  addLog('SYSTEM REPORT');
+  var s=last;
+  if(!s){speak('System data unavailable, sir.');return;}
+  speak('Battery at '+s.battery+' percent. Memory '+s.ramPct+' percent in use. '+Math.round(s.storageFreeGb)+' gigabytes of storage free.');
+}
+function flashLaunch(){
+  var p=$('launchCard');
+  p.classList.remove('flashPanel');
+  void p.offsetWidth;
+  p.classList.add('flashPanel');
+  addLog('QUICK LAUNCH READY');
+  speak('Quick launch ready, sir.');
+}
+var CMD={
+  APPS:function(){flashLaunch();},
+  DOCS:function(){openApp('files','Opening documents, sir.','DOCUMENTS');},
+  CTRL:function(){openApp('display','Opening display controls, sir.','DISPLAY CONTROLS');},
+  DESK:function(){openApp('home','Returning to desktop, sir.','DESKTOP');},
+  SYS:function(){sysReport();},
+  WIFI:function(){openApp('wifi','Opening Wi-Fi settings, sir.','WI-FI SETTINGS');},
+  CHRM:function(){openApp('chrome','Opening Chrome, sir.','CHROME');},
+  MUTE:function(){doMute();},
+  CAM:function(){openApp('camera','Opening camera, sir.','CAMERA');},
+  SET:function(){openApp('settings','Opening settings, sir.','SETTINGS');}
+};
+$('btns').addEventListener('click',function(ev){
+  var g=ev.target.closest?ev.target.closest('.rbtn'):null;
+  if(!g)return;
+  var name=g.getAttribute('data-cmd');
+  g.classList.add('flash');
+  setTimeout(function(){g.classList.remove('flash');},220);
+  if(CMD[name])CMD[name]();
+});
+Array.prototype.forEach.call(document.querySelectorAll('.tile'),function(t){
+  t.addEventListener('click',function(){
+    openApp(t.getAttribute('data-app'),t.getAttribute('data-say'),t.getAttribute('data-label'));
+  });
+});
+$('muteBtn').addEventListener('click',doMute);
+
+/* ---------------- listening mode ---------------- */
+var listening=false;
+function setListening(on){
+  listening=on;
+  $('reactor').classList.toggle('listening',on);
+  $('cStatus').textContent=on?'LISTENING':'ONLINE';
+}
+$('coreBtn').addEventListener('click',function(){
+  setListening(!listening);
+  addLog(listening?'LISTENING MODE ON':'LISTENING MODE OFF');
+  speak(listening?'Listening, sir.':'Standing by, sir.');
+});
+
+/* ---------------- to-do list ---------------- */
+var todos=lsGet('jarvis_todos',[]);
+if(!Array.isArray(todos))todos=[];
+var todoSeq=Date.now();
+function saveTodos(){lsSet('jarvis_todos',todos);}
+  function renderTodos(){
+  var ul=$('todoList');
+  ul.textContent='';
+  if(!todos.length){
+    var e=document.createElement('li');e.className='empty';e.textContent='NO ACTIVE TASKS, SIR';ul.appendChild(e);
+  }
+  todos.forEach(function(t){
+    var li=document.createElement('li');
+    li.setAttribute('data-id',String(t.id));
+    if(t.done)li.className='done';
+    var c=document.createElement('div');c.className='chk';
+    var s=document.createElement('span');s.className='tx';s.textContent=t.text;
+    var d=document.createElement('button');d.type='button';d.className='del';d.textContent='\u2715';
+    li.appendChild(c);li.appendChild(s);li.appendChild(d);
+    ul.appendChild(li);
+  });
+  var open=todos.filter(function(t){return !t.done;}).length;
+  $('todoCount').textContent=open+' OPEN';
+}
+function addTodo(){
+  var inp=$('todoIn'),v=inp.value.trim();
+  if(!v)return;
+  todos.unshift({id:++todoSeq,text:v,done:false});
+  inp.value='';
+  saveTodos();renderTodos();
+  addLog('TASK ADDED: '+v.slice(0,28));
+}
+$('todoAdd').addEventListener('click',addTodo);
+$('todoIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addTodo();}});
+$('todoList').addEventListener('click',function(ev){
+  var li=ev.target.closest?ev.target.closest('li'):null;
+  if(!li||!li.getAttribute('data-id'))return;
+  var id=Number(li.getAttribute('data-id'));
+  if(ev.target.closest('.del')){
+    todos=todos.filter(function(t){return t.id!==id;});
+    saveTodos();renderTodos();addLog('TASK DELETED');
+  }else{
+    todos.forEach(function(t){if(t.id===id){t.done=!t.done;addLog(t.done?'TASK COMPLETE':'TASK REOPENED');}});
+    saveTodos();renderTodos();
+  }
+});
+
+/* ---------------- weather ---------------- */
+var WX={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',
+  51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
+  61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',
+  71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',
+  82:'Violent showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+function wxText(c){return WX[c]||'Unknown';}
+
+var unit=lsGet('jarvis_unit',null);
+if(unit!=='F'&&unit!=='C'){
+  var tz='';
+  try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+  unit=tz.indexOf('America/')===0?'F':'C';
+}
+
+function fetchJSON(url,ms){
+  var ctl=new AbortController();
+  var t=setTimeout(function(){ctl.abort();},ms||10000);
+  return fetch(url,{signal:ctl.signal}).then(function(r){
+    clearTimeout(t);
+    if(!r.ok)throw new Error('http '+r.status);
+    return r.json();
+  }).catch(function(e){clearTimeout(t);throw e;});
+}
+
+async function resolveLocation(){
+  var manual=lsGet('jarvis_loc_manual',null);
+  if(manual&&manual.lat!=null)return manual;
+  try{
+    var j=await fetchJSON('https://ipwho.is/',8000);
+    if(j&&j.success!==false&&j.latitude!=null){
+      var loc={name:(j.city||'Local')+(j.country_code?', '+j.country_code:''),lat:j.latitude,lon:j.longitude};
+      lsSet('jarvis_loc_auto',loc);
+      return loc;
+    }
+  }catch(e){}
+  var auto=lsGet('jarvis_loc_auto',null);
+  if(auto&&auto.lat!=null)return auto;
+  return null;
+}
+
+function renderWx(w,cached){
+  $('wxLoc').textContent=String(w.loc).toUpperCase();
+  $('wxTemp').textContent=w.t+'\u00B0'+w.unit;
+  $('wxCond').textContent=wxText(w.code);
+  $('wxDet').textContent='FEELS '+w.feels+'\u00B0 \u00B7 HUM '+w.hum+'% \u00B7 WIND '+w.wind+(w.unit==='F'?' mph':' km/h');
+  $('wxT0').textContent=w.hi0+'\u00B0 / '+w.lo0+'\u00B0';
+  $('wxS0').textContent=wxText(w.c0)+' \u00B7 '+w.p0+'% rain';
+  $('wxT1').textContent=w.hi1+'\u00B0 / '+w.lo1+'\u00B0';
+  $('wxS1').textContent=wxText(w.c1)+' \u00B7 '+w.p1+'% rain';
+  $('wxNote').textContent=cached?'OFFLINE \u00B7 CACHED':'OPEN-METEO';
+}
+function wxOffline(msg){
+  $('wxTemp').textContent='--\u00B0';
+  $('wxCond').textContent='WEATHER OFFLINE';
+  $('wxDet').textContent=msg;
+  $('wxT0').textContent='--';$('wxS0').textContent='No data';
+  $('wxT1').textContent='--';$('wxS1').textContent='No data';
+  $('wxNote').textContent='OFFLINE';
+}
+async function updateWeather(){
+  var loc=await resolveLocation();
+  if(!loc){
+    $('wxLoc').textContent='SET LOCATION';
+    wxOffline('Tap the location label to set a city');
+    return;
+  }
+  $('wxLoc').textContent=String(loc.name).toUpperCase();
+  var F=(unit==='F');
+  var url='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m'+
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'+
+    '&timezone=auto&forecast_days=2&temperature_unit='+(F?'fahrenheit':'celsius')+
+    '&wind_speed_unit='+(F?'mph':'kmh');
+  try{
+    var j=await fetchJSON(url,10000);
+    var c=j.current,d=j.daily;
+    var w={loc:loc.name,unit:unit,
+      t:Math.round(c.temperature_2m),feels:Math.round(c.apparent_temperature),hum:Math.round(c.relative_humidity_2m),
+      code:c.weather_code,wind:Math.round(c.wind_speed_10m),
+      hi0:Math.round(d.temperature_2m_max[0]),lo0:Math.round(d.temperature_2m_min[0]),c0:d.weather_code[0],p0:d.precipitation_probability_max[0]||0,
+      hi1:Math.round(d.temperature_2m_max[1]),lo1:Math.round(d.temperature_2m_min[1]),c1:d.weather_code[1],p1:d.precipitation_probability_max[1]||0};
+    lsSet('jarvis_wx',w);
+    renderWx(w,false);
+  }catch(e){
+    var cw=lsGet('jarvis_wx',null);
+    if(cw&&cw.unit===unit)renderWx(cw,true);
+    else wxOffline('Check your internet connection');
+  }
+}
+$('wxTemp').addEventListener('click',function(){
+  unit=(unit==='F')?'C':'F';
+  lsSet('jarvis_unit',unit);
+  addLog('UNITS: \u00B0'+unit);
+  updateWeather();
+});
+$('wxLocBtn').addEventListener('click',function(){
+  var inp=$('cityIn');
+  inp.style.display='block';
+  inp.value='';
+  inp.focus();
+});
+$('cityIn').addEventListener('blur',function(){
+  var inp=$('cityIn');
+  setTimeout(function(){inp.style.display='none';},150);
+});
+$('cityIn').addEventListener('keydown',async function(e){
+  if(e.key!=='Enter')return;
+  e.preventDefault();
+  var inp=$('cityIn'),q=inp.value.trim();
+  if(!q)return;
+  try{
+    var j=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=en&format=json',10000);
+    if(j&&j.results&&j.results.length){
+      var r=j.results[0];
+      var loc={name:r.name+(r.country_code?', '+r.country_code:''),lat:r.latitude,lon:r.longitude};
+      lsSet('jarvis_loc_manual',loc);
+      addLog('LOCATION: '+loc.name);
+      inp.style.display='none';
+      inp.blur();
+      updateWeather();
+    }else{
+      addLog('CITY NOT FOUND: '+q.slice(0,20));
+    }
+  }catch(err){
+    addLog('LOCATION LOOKUP FAILED');
+  }
+});
+updateWeather();
+setInterval(updateWeather,30*60*1000);
+
+/* ---------------- boot ---------------- */
+renderTodos();
+addLog('JARVIS ONLINE');
+})();
+</script>
+</body>
+</html>
