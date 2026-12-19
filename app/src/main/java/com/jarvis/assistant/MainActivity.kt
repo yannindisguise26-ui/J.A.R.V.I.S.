@@ -1,11 +1,13 @@
 package com.jarvis.assistant
 
+import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -16,6 +18,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
 import android.provider.Settings
@@ -35,6 +38,10 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
+    private companion object {
+        const val REQ_WAKE = 4101
+    }
+
     private lateinit var webView: WebView
     private lateinit var audioManager: AudioManager
     private var tts: TextToSpeech? = null
@@ -42,8 +49,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingSpeech: String? = null
     private val ttsLock = Any()
 
+    private var pageReady = false
+    private var pendingWakeSource: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableWakeScreenFlags()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -62,6 +73,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         webView.loadUrl("file:///android_asset/hud.html")
 
         hideSystemUi()
+        handleWakeIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            enableWakeScreenFlags()
+            hideSystemUi()
+            handleWakeIntent(intent)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enableWakeScreenFlags() {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                        WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+            )
+        }
+    }
+
+    private fun handleWakeIntent(i: Intent?) {
+        if (i == null) return
+        val src = i.getStringExtra(JarvisWakeService.EXTRA_TRIGGER) ?: return
+        i.removeExtra(JarvisWakeService.EXTRA_TRIGGER)
+        pendingWakeSource = if (src == "CLAP") "CLAP" else "VOICE"
+        deliverWake()
+    }
+
+    private fun deliverWake() {
+        val src = pendingWakeSource ?: return
+        if (!pageReady) return
+        pendingWakeSource = null
+        webView.evaluateJavascript(
+            "if(window.onJarvisWokenUp){window.onJarvisWokenUp('" + src + "');}",
+            null
+        )
+        speakText("Yes sir, I'm listening")
     }
 
     @Suppress("DEPRECATION")
@@ -75,7 +130,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         s.cacheMode = WebSettings.LOAD_DEFAULT
         s.allowUniversalAccessFromFileURLs = true
         s.allowFileAccessFromFileURLs = true
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pageReady = true
+                deliverWake()
+            }
+        }
         webView.webChromeClient = WebChromeClient()
     }
 
@@ -120,6 +181,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         moveTaskToBack(true)
     }
 
+    // ------------------------------------------------------------------
+    // Text to speech
+    // ------------------------------------------------------------------
+
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         val t = tts ?: return
@@ -129,13 +194,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         t.setPitch(0.85f)
         t.setSpeechRate(0.95f)
-        var queued: String?
-        synchronized(ttsLock) {
+        val queued = synchronized(ttsLock) {
             ttsReady = true
-            queued = pendingSpeech
+            val q = pendingSpeech
             pendingSpeech = null
+            q
         }
-        queued?.let { speakNow(it) }
+        if (queued != null) speakNow(queued)
+    }
+
+    private fun speakText(text: String) {
+        val ready = synchronized(ttsLock) {
+            if (!ttsReady) pendingSpeech = text
+            ttsReady
+        }
+        if (ready) speakNow(text)
     }
 
     private fun speakNow(text: String) {
@@ -154,6 +227,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
         }
     }
+
+    // ------------------------------------------------------------------
+    // App launching
+    // ------------------------------------------------------------------
 
     private fun startSafe(intent: Intent): Boolean {
         return try {
@@ -217,6 +294,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Wake service helpers
+    // ------------------------------------------------------------------
+
+    private fun wakePrefs() = getSharedPreferences(JarvisWakeService.PREFS, Context.MODE_PRIVATE)
+
+    private fun notifyWakeState() {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if(window.onWakeStateChanged){window.onWakeStateChanged();}",
+                null
+            )
+        }
+    }
+
+    private fun beginWakeService() {
+        JarvisWakeService.start(this)
+        webView.postDelayed({ notifyWakeState() }, 900L)
+    }
+
+    private fun startWakeFlow() {
+        val needed = ArrayList<String>()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isEmpty()) {
+            beginWakeService()
+        } else {
+            requestPermissions(needed.toTypedArray(), REQ_WAKE)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_WAKE) return
+        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (micOk) {
+            beginWakeService()
+        } else {
+            toast("Microphone permission is required for Wake Guard")
+            notifyWakeState()
+        }
+    }
+
     override fun onDestroy() {
         try {
             webView.removeJavascriptInterface("JarvisAndroid")
@@ -236,6 +366,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = null
         super.onDestroy()
     }
+
+    // ------------------------------------------------------------------
+    // JavaScript bridge
+    // ------------------------------------------------------------------
 
     private inner class JarvisBridge {
 
@@ -349,12 +483,102 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun speak(text: String?) {
             if (text.isNullOrBlank()) return
-            var ready: Boolean
-            synchronized(ttsLock) {
-                ready = ttsReady
-                if (!ready) pendingSpeech = text
+            speakText(text)
+        }
+
+        // ---------------- Wake Guard ----------------
+
+        @JavascriptInterface
+        fun startWakeService() {
+            runOnUiThread { startWakeFlow() }
+        }
+
+        @JavascriptInterface
+        fun stopWakeService() {
+            runOnUiThread {
+                JarvisWakeService.stop(this@MainActivity)
+                webView.postDelayed({ notifyWakeState() }, 600L)
             }
-            if (ready) speakNow(text)
+        }
+
+        @JavascriptInterface
+        fun isWakeServiceRunning(): Boolean {
+            return JarvisWakeService.isRunning
+        }
+
+        @JavascriptInterface
+        fun saveWakeConfig(voiceEnabled: Boolean, clapSensitivity: String?) {
+            val s = (clapSensitivity ?: "MEDIUM").trim().uppercase(Locale.ROOT)
+            val sens = if (s == "LOW" || s == "HIGH") s else "MEDIUM"
+            wakePrefs().edit()
+                .putBoolean(JarvisWakeService.KEY_VOICE, voiceEnabled)
+                .putString(JarvisWakeService.KEY_CLAP, sens)
+                .apply()
+            if (JarvisWakeService.isRunning) {
+                runOnUiThread { JarvisWakeService.start(this@MainActivity) }
+            }
+        }
+
+        @JavascriptInterface
+        fun getWakeConfig(): String {
+            val o = JSONObject()
+            try {
+                val p = wakePrefs()
+                o.put("voiceEnabled", p.getBoolean(JarvisWakeService.KEY_VOICE, false))
+                o.put("clapSensitivity", p.getString(JarvisWakeService.KEY_CLAP, "MEDIUM") ?: "MEDIUM")
+                o.put("hasOverlayPermission", Settings.canDrawOverlays(this@MainActivity))
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                o.put("isBatteryUnrestricted", pm.isIgnoringBatteryOptimizations(packageName))
+                o.put("isRunning", JarvisWakeService.isRunning)
+                o.put(
+                    "micGranted",
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                )
+            } catch (e: Exception) {
+                try {
+                    o.put("error", e.toString())
+                } catch (ignored: Exception) {
+                }
+            }
+            return o.toString()
+        }
+
+        @JavascriptInterface
+        fun openOverlaySettings() {
+            runOnUiThread {
+                val withPkg = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + packageName)
+                )
+                if (!startSafe(withPkg)) {
+                    if (!startSafe(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Unable to open overlay settings",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun requestBatteryUnrestricted() {
+            runOnUiThread {
+                val direct = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + packageName)
+                )
+                if (!startSafe(direct)) {
+                    if (!startSafe(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Unable to open battery settings",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
         }
     }
 }
