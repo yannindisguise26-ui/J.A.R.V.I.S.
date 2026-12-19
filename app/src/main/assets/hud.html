@@ -38,7 +38,7 @@ input{-webkit-user-select:text;user-select:text}
 
 /* ---------- top bar ---------- */
 #bar{
-  display:flex;align-items:center;gap:1.4rem;padding:0 1rem;
+  display:flex;align-items:center;gap:1.2rem;padding:0 1rem;
   border-bottom:1px solid var(--line);
   background:linear-gradient(180deg,rgba(0,40,60,.65),rgba(0,10,16,.55));
 }
@@ -60,6 +60,17 @@ input{-webkit-user-select:text;user-select:text}
 }
 #muteBtn:active{background:rgba(0,212,255,.4)}
 #muteBtn.warn{color:var(--warn);border-color:var(--warn);background:rgba(255,90,70,.12)}
+
+/* wake guard pill */
+.pill{
+  font:inherit;font-weight:700;letter-spacing:.14em;font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;
+  border:1px solid var(--warn);color:var(--warn);background:rgba(255,90,70,.1);white-space:nowrap;
+}
+.pill.on{
+  border-color:var(--c);color:var(--c);background:rgba(0,212,255,.12);
+  box-shadow:0 0 10px rgba(0,212,255,.7);animation:pillGlow 2.4s ease-in-out infinite alternate;
+}
+@keyframes pillGlow{from{box-shadow:0 0 5px rgba(0,212,255,.35)}to{box-shadow:0 0 17px rgba(0,212,255,.95)}}
 
 /* ---------- main layout ---------- */
 main{display:grid;grid-template-columns:23% 1fr 23%;gap:.8rem;padding:.8rem;min-height:0;min-width:0}
@@ -190,6 +201,54 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
 #reactor.listening .coreCircle{animation:listenGlow .6s ease-in-out infinite alternate}
 @keyframes listenGlow{from{opacity:.8}to{opacity:1;stroke-width:6}}
 #reactor.listening #cStatus{fill:#ffffff}
+#reactor.wakeFlash{animation:wakeFlash 1.8s ease-out}
+@keyframes wakeFlash{
+  0%{filter:brightness(3.2) saturate(1.5) drop-shadow(0 0 36px #00d4ff)}
+  100%{filter:brightness(1) saturate(1) drop-shadow(0 0 0 rgba(0,212,255,0))}
+}
+
+/* ---------- wake guard modal ---------- */
+.modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,6,10,.78)}
+.modal.show{display:flex}
+.mbox{
+  position:relative;width:46rem;max-width:94vw;max-height:94vh;overflow-y:auto;
+  background:rgba(2,20,30,.97);border:1px solid var(--c);box-shadow:0 0 34px rgba(0,212,255,.35);
+  border-radius:.4rem;padding:1rem 1.3rem 1.1rem;
+}
+.mbox::before,.mbox::after{content:"";position:absolute;width:1.1rem;height:1.1rem;border:2px solid var(--c);pointer-events:none}
+.mbox::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+.mbox::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+.mh{display:flex;justify-content:space-between;align-items:center;color:var(--c);font-weight:800;letter-spacing:.25em;font-size:1.2rem;text-shadow:0 0 8px var(--c);margin-bottom:.8rem}
+.mh button{font:inherit;font-size:1.3rem;color:var(--txt);background:none;border:1px solid var(--line);border-radius:.25rem;padding:.1rem .7rem}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 0;border-top:1px dashed rgba(0,212,255,.2)}
+.mrow b{display:block;letter-spacing:.12em;font-size:1.05rem}
+.mrow small{display:block;color:var(--dim);font-size:.85rem;letter-spacing:.04em;margin-top:.15rem}
+.sw{flex:none;width:4rem;height:2rem;border:2px solid var(--c);border-radius:2rem;position:relative;background:rgba(0,0,0,.4)}
+.sw i{position:absolute;top:.2rem;left:.25rem;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--dim);transition:left .15s,background .15s}
+.sw.on{background:rgba(0,212,255,.25);box-shadow:0 0 10px rgba(0,212,255,.6)}
+.sw.on i{left:2.1rem;background:var(--c);box-shadow:0 0 8px var(--c)}
+.seg{display:flex;gap:.5rem;margin-top:.5rem}
+.seg button{
+  flex:1;font:inherit;font-weight:700;letter-spacing:.14em;font-size:1rem;color:var(--txt);
+  background:rgba(0,212,255,.06);border:1px solid var(--line);border-radius:.25rem;padding:.6rem 0;
+}
+.seg button.on{background:rgba(0,212,255,.35);border-color:var(--c);color:#fff;box-shadow:0 0 10px rgba(0,212,255,.5)}
+.steps{display:flex;flex-direction:column;gap:.55rem;padding-top:.7rem;border-top:1px dashed rgba(0,212,255,.2)}
+.step{
+  display:flex;justify-content:space-between;align-items:center;font:inherit;font-weight:700;letter-spacing:.1em;
+  font-size:1.05rem;color:var(--txt);background:rgba(0,212,255,.08);border:1px solid var(--c);
+  border-radius:.25rem;padding:.75rem .9rem;text-align:left;
+}
+.step:active{background:rgba(0,212,255,.4)}
+.step.primary{background:rgba(0,212,255,.25);box-shadow:0 0 12px rgba(0,212,255,.45)}
+.st{font-size:.85rem;letter-spacing:.14em}
+.st.ok{color:var(--ok)}
+.st.req{color:var(--warn)}
+#wakeStop{
+  display:none;width:100%;margin-top:.6rem;font:inherit;font-weight:700;letter-spacing:.14em;font-size:.95rem;
+  color:var(--warn);background:rgba(255,90,70,.1);border:1px solid var(--warn);border-radius:.25rem;padding:.55rem 0;
+}
+#wakeMsg{margin-top:.7rem;color:var(--dim);font-size:.9rem;letter-spacing:.05em;min-height:2.4rem}
 </style>
 </head>
 <body>
@@ -204,6 +263,7 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
     <div class="stat"><span>NETWORK</span><b id="topWifi">--</b></div>
     <div class="stat"><span>RAM</span><b id="topRam">--%</b></div>
     <div class="stat"><span>STORAGE</span><b id="topStore">--</b></div>
+    <button id="wakePill" class="pill" type="button">WAKE GUARD: OFF</button>
     <button id="muteBtn" type="button"><span id="muteTxt">SOUND ON</span></button>
   </header>
 
@@ -351,6 +411,39 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
   </main>
 </div>
 
+<!-- WAKE GUARD SETUP -->
+<div id="wakeModal" class="modal">
+  <div class="mbox">
+    <div class="mh"><span>WAKE GUARD SETUP</span><button id="wakeClose" type="button">&#10005;</button></div>
+
+    <div class="mrow">
+      <div>
+        <b>"HEY JARVIS" VOICE WAKE</b>
+        <small>Uses Android's built-in speech recognition. No API key needed.</small>
+      </div>
+      <div class="sw" id="voiceSw"><i></i></div>
+    </div>
+
+    <div class="mrow" style="display:block">
+      <b>CLAP SENSITIVITY</b>
+      <small>HIGH reacts to softer claps. LOW needs a loud, sharp double clap.</small>
+      <div class="seg" id="sensSeg">
+        <button type="button" data-s="LOW">LOW</button>
+        <button type="button" data-s="MEDIUM">MEDIUM</button>
+        <button type="button" data-s="HIGH">HIGH</button>
+      </div>
+    </div>
+
+    <div class="steps">
+      <button class="step" id="stepOverlay" type="button"><span>1. ALLOW POP-UP OVER SCREEN</span><span class="st req" id="ovState">--</span></button>
+      <button class="step" id="stepBattery" type="button"><span>2. KEEP ALIVE WHEN SCREEN OFF</span><span class="st req" id="batState">--</span></button>
+      <button class="step primary" id="stepStart" type="button"><span>3. SAVE &amp; START WAKE GUARD</span><span class="st" id="runState"></span></button>
+    </div>
+    <button id="wakeStop" type="button">STOP WAKE GUARD</button>
+    <div id="wakeMsg"></div>
+  </div>
+</div>
+
 <script>
 (function(){
 'use strict';
@@ -404,7 +497,7 @@ function sector(r1,r2,a1,a2){
   var L=['APPS','DOCS','CTRL','DESK','SYS'],R=['WIFI','CHRM','MUTE','CAM','SET'];
   L.forEach(function(n,i){mk(n,180+(2-i)*26);});
   R.forEach(function(n,i){mk(n,(i-2)*26);});
-})();
+  })();
 
 /* ---------------- clock ---------------- */
 function tickClock(){
@@ -561,23 +654,142 @@ $('muteBtn').addEventListener('click',doMute);
 
 /* ---------------- listening mode ---------------- */
 var listening=false;
+var wakeTimer=null;
 function setListening(on){
   listening=on;
   $('reactor').classList.toggle('listening',on);
   $('cStatus').textContent=on?'LISTENING':'ONLINE';
 }
 $('coreBtn').addEventListener('click',function(){
+  clearTimeout(wakeTimer);
   setListening(!listening);
   addLog(listening?'LISTENING MODE ON':'LISTENING MODE OFF');
   speak(listening?'Listening, sir.':'Standing by, sir.');
 });
+
+/* Called by the Android app when the wake service opens Jarvis (source: VOICE or CLAP). */
+window.onJarvisWokenUp=function(source){
+  var label=(source==='CLAP')?'DOUBLE CLAP':'VOICE';
+  addLog('Woken by '+label);
+  var r=$('reactor');
+  r.classList.remove('wakeFlash');
+  r.getBoundingClientRect();
+  r.classList.add('wakeFlash');
+  setTimeout(function(){r.classList.remove('wakeFlash');},2000);
+  setListening(true);
+  clearTimeout(wakeTimer);
+  wakeTimer=setTimeout(function(){setListening(false);},20000);
+  refresh();
+};
+
+/* ---------------- Wake Guard ---------------- */
+var wake={voiceEnabled:false,clapSensitivity:'MEDIUM',hasOverlayPermission:false,isBatteryUnrestricted:false,isRunning:false,micGranted:false};
+var ui={voice:false,sens:'MEDIUM'};
+var tmpMsg='';
+function modalOpen(){return $('wakeModal').classList.contains('show');}
+function setStep(id,ok){
+  var e=$(id);
+  e.textContent=ok?'\u2714 DONE':'REQUIRED';
+  e.className='st '+(ok?'ok':'req');
+}
+function renderWake(){
+  var p=$('wakePill');
+  p.textContent='WAKE GUARD: '+(wake.isRunning?'ON':'OFF');
+  p.classList.toggle('on',!!wake.isRunning);
+  $('voiceSw').classList.toggle('on',!!ui.voice);
+  Array.prototype.forEach.call(document.querySelectorAll('#sensSeg button'),function(b){
+    b.classList.toggle('on',b.getAttribute('data-s')===ui.sens);
+  });
+  setStep('ovState',!!wake.hasOverlayPermission);
+  setStep('batState',!!wake.isBatteryUnrestricted);
+  var rs=$('runState');
+  rs.textContent=wake.isRunning?'RUNNING':'';
+  rs.className='st '+(wake.isRunning?'ok':'');
+  $('wakeStop').style.display=wake.isRunning?'block':'none';
+  var def;
+  if(wake.isRunning){
+    def='WAKE GUARD ACTIVE. Double-clap'+(wake.voiceEnabled?' or say "Hey Jarvis"':'')+' to wake Jarvis, even with the screen off.';
+  }else{
+    def='Complete steps 1 to 3. Microphone and notification permission will be requested.';
+  }
+  $('wakeMsg').textContent=tmpMsg||def;
+}
+function loadWake(){
+  if(A&&A.getWakeConfig){
+    try{
+      var c=JSON.parse(A.getWakeConfig());
+      for(var k in c){wake[k]=c[k];}
+    }catch(e){}
+  }
+  if(!modalOpen()){
+    ui.voice=!!wake.voiceEnabled;
+    ui.sens=wake.clapSensitivity||'MEDIUM';
+  }
+  renderWake();
+}
+window.onWakeStateChanged=function(){tmpMsg='';loadWake();};
+
+$('wakePill').addEventListener('click',function(){
+  tmpMsg='';
+  loadWake();
+  ui.voice=!!wake.voiceEnabled;
+  ui.sens=wake.clapSensitivity||'MEDIUM';
+  renderWake();
+  $('wakeModal').classList.add('show');
+});
+function closeWake(){$('wakeModal').classList.remove('show');}
+$('wakeClose').addEventListener('click',closeWake);
+$('wakeModal').addEventListener('click',function(ev){if(ev.target===$('wakeModal'))closeWake();});
+$('voiceSw').addEventListener('click',function(){ui.voice=!ui.voice;renderWake();});
+$('sensSeg').addEventListener('click',function(ev){
+  var b=ev.target.closest?ev.target.closest('button'):null;
+  if(!b)return;
+  ui.sens=b.getAttribute('data-s');
+  renderWake();
+});
+$('stepOverlay').addEventListener('click',function(){
+  if(!A){tmpMsg='Android bridge unavailable.';renderWake();return;}
+  addLog('OPEN OVERLAY PERMISSION');
+  try{A.openOverlaySettings();}catch(e){}
+  tmpMsg='Enable "Allow display over other apps" for My Jarvis, then come back.';
+  renderWake();
+});
+$('stepBattery').addEventListener('click',function(){
+  if(!A){tmpMsg='Android bridge unavailable.';renderWake();return;}
+  addLog('REQUEST BATTERY UNRESTRICTED');
+  try{A.requestBatteryUnrestricted();}catch(e){}
+  tmpMsg='Choose "Allow" so Android keeps Jarvis alive while the screen is off.';
+  renderWake();
+});
+$('stepStart').addEventListener('click',function(){
+  if(!A){tmpMsg='Android bridge unavailable.';renderWake();return;}
+  try{
+    A.saveWakeConfig(ui.voice,ui.sens);
+    if(!wake.isRunning)A.startWakeService();
+  }catch(e){tmpMsg='Could not start Wake Guard.';renderWake();return;}
+  addLog('WAKE GUARD: SAVE & START');
+  tmpMsg='Starting... allow microphone and notifications if asked.';
+  renderWake();
+  setTimeout(function(){tmpMsg='';loadWake();},1500);
+  setTimeout(function(){tmpMsg='';loadWake();},4000);
+});
+$('wakeStop').addEventListener('click',function(){
+  if(!A)return;
+  try{A.stopWakeService();}catch(e){}
+  addLog('WAKE GUARD STOPPED');
+  setTimeout(loadWake,700);
+});
+window.addEventListener('focus',loadWake);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)loadWake();});
+setInterval(loadWake,3000);
+loadWake();
 
 /* ---------------- to-do list ---------------- */
 var todos=lsGet('jarvis_todos',[]);
 if(!Array.isArray(todos))todos=[];
 var todoSeq=Date.now();
 function saveTodos(){lsSet('jarvis_todos',todos);}
-  function renderTodos(){
+function renderTodos(){
   var ul=$('todoList');
   ul.textContent='';
   if(!todos.length){
