@@ -31,7 +31,10 @@ import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -120,10 +123,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-    }
-
     private fun setupWebView() {
         webView = WebView(this)
         webView.setBackgroundColor(Color.parseColor("#05080d"))
@@ -177,6 +176,13 @@ class MainActivity : Activity() {
 
     private fun showTranscript(text: String) {
         callJs("window.showTranscript && window.showTranscript(" + JSONObject.quote(text) + ")")
+    }
+
+    private fun showAnswer(question: String, answer: String) {
+        callJs(
+            "window.showAiAnswer && window.showAiAnswer(" +
+                JSONObject.quote(question) + "," + JSONObject.quote(answer) + ")"
+        )
     }
 
     private fun initTts() {
@@ -282,7 +288,7 @@ class MainActivity : Activity() {
             handler.postDelayed(wakeFallback, 4500L)
         } else {
             pendingWakeGreeting = true
-            handler.postDelayed(wakeFallback, 2200L)
+            handler.postDelayed(wakeFallback, 2000L)
         }
     }
 
@@ -383,7 +389,7 @@ class MainActivity : Activity() {
         t = t.replace(Regex("[,!?]"), " ")
         t = t.replace(Regex("\\s+"), " ").trim()
         t = t.trimEnd('.')
-        t = t.replace(Regex("^(?:hey |ok |okay )?jarvis\\s+"), "")
+        t = t.replace(Regex("^(?:hey |hi |ok |okay )?jarvis\\s+"), "")
         return t.trim()
     }
 
@@ -391,12 +397,13 @@ class MainActivity : Activity() {
         val t = normalize(rawText)
         if (t.isEmpty()) return
         showTranscript(rawText)
+        if (handleBrightness(t)) return
         if (handleDeviceControls(t)) return
         if (handleMedia(t)) return
         if (handleInAppActions(t)) return
         if (handleOpenApp(t)) return
         if (handleUtilities(t)) return
-        runAiFallback(rawText)
+        runAiAnswer(rawText)
     }
 
     private fun requireAccessibility(): JarvisAccessibilityService? {
@@ -415,6 +422,75 @@ class MainActivity : Activity() {
             startActivity(i)
         } catch (e: Exception) {
         }
+    }
+
+    private fun canWriteSettings(): Boolean {
+        return if (Build.VERSION.SDK_INT >= 23) Settings.System.canWrite(this) else true
+    }
+
+    private fun requestWriteSettings() {
+        speak("Please allow modify system settings for brightness control")
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+                i.data = Uri.parse("package:$packageName")
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun handleBrightness(t: String): Boolean {
+        if (!Regex("brightness|screen light|\\bdim (the )?screen\\b").containsMatchIn(t)) return false
+        if (!canWriteSettings()) {
+            requestWriteSettings()
+            return true
+        }
+        val cr = contentResolver
+        try {
+            if (Regex("\\b(auto|automatic|adaptive)\\b").containsMatchIn(t)) {
+                Settings.System.putInt(
+                    cr,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                )
+                speak("Adaptive brightness enabled")
+                return true
+            }
+            val current = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128)
+            var target = -1
+            if (Regex("\\b(max|maximum|full|highest)\\b").containsMatchIn(t)) {
+                target = 255
+            } else if (Regex("\\b(min|minimum|lowest)\\b").containsMatchIn(t)) {
+                target = 15
+            } else if (Regex("\\b(increase|raise|up|brighter|higher)\\b").containsMatchIn(t)) {
+                target = (current + 40).coerceIn(0, 255)
+            } else if (Regex("\\b(decrease|lower|reduce|down|dim|dimmer|darker)\\b").containsMatchIn(t)) {
+                target = (current - 40).coerceIn(0, 255)
+            } else {
+                val m = Regex("(\\d{1,3})\\s*(?:%|percent)?").find(t)
+                val pct = m?.groupValues?.get(1)?.toIntOrNull()
+                if (pct != null) {
+                    target = Math.round(pct.coerceIn(0, 100) * 255 / 100f)
+                }
+            }
+            if (target < 0) {
+                speak("What brightness level, sir?")
+                return true
+            }
+            Settings.System.putInt(
+                cr,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
+            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, target.coerceIn(0, 255))
+            val shown = Math.round(target.coerceIn(0, 255) * 100 / 255f)
+            speak("Brightness set to $shown percent")
+        } catch (e: Exception) {
+            speak("I am unable to change the brightness")
+        }
+        return true
     }
 
     private fun handleDeviceControls(t: String): Boolean {
@@ -544,6 +620,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleQuickSettings(t: String): Boolean {
+        if (Regex("\\bsettings?\\b").containsMatchIn(t)) return false
         if (Regex("screen record|record (the )?screen|screen recording").containsMatchIn(t)) {
             val svc = requireAccessibility() ?: return true
             val stop = Regex("\\b(stop|end|finish)\\b").containsMatchIn(t)
@@ -556,8 +633,9 @@ class MainActivity : Activity() {
             return true
         }
         val desired = desiredFrom(t)
-        val verb = Regex("\\b(turn|switch|toggle|enable|disable|activate|deactivate|set|put|start|stop)\\b").containsMatchIn(t)
-        if (!verb && desired == null) return false
+        val hasVerb = Regex("\\b(turn|switch|toggle|enable|disable|activate|deactivate|set|put|start|stop)\\b").containsMatchIn(t)
+        val tail = Regex("\\b(on|off)$").containsMatchIn(t)
+        if (!hasVerb && !tail) return false
         var keys: List<String>? = null
         if (t.contains("hotspot") || t.contains("hot spot")) {
             keys = listOf("hotspot", "hot spot")
@@ -571,12 +649,35 @@ class MainActivity : Activity() {
             keys = listOf("wi-fi", "wifi", "internet")
         } else if (t.contains("rotate") || t.contains("rotation")) {
             keys = listOf("auto-rotate", "rotate")
+        } else if (t.contains("location") || Regex("\\bgps\\b").containsMatchIn(t)) {
+            keys = listOf("location", "gps")
+        } else if (t.contains("battery saver") || t.contains("power saving") || t.contains("power saver")) {
+            keys = listOf("battery saver", "power saving", "power saver")
+        } else if (t.contains("dark mode") || t.contains("dark theme")) {
+            keys = listOf("dark mode", "dark theme")
+        } else if (t.contains("night light") || t.contains("eye comfort")) {
+            keys = listOf("night light", "eye comfort", "eye comfort shield")
+        } else if (Regex("\\bnfc\\b").containsMatchIn(t)) {
+            keys = listOf("nfc")
+        } else if (t.contains("mobile data") || t.contains("cellular data")) {
+            keys = listOf("mobile data", "cellular data")
         }
         if (keys == null) return false
         val svc = requireAccessibility() ?: return true
         svc.toggleQuickSetting(keys, desired, false)
         speak("Right away, sir")
         return true
+    }
+
+    private fun openSettingsAction(action: String, spoken: String) {
+        try {
+            val i = Intent(action)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+            speak("Opening $spoken settings")
+        } catch (e: Exception) {
+            speak("I could not open $spoken settings")
+        }
     }
 
     private fun handleSystemActions(t: String): Boolean {
@@ -591,12 +692,27 @@ class MainActivity : Activity() {
             return true
         }
         if (Regex("^(open|launch) (the )?settings( app)?$").containsMatchIn(t)) {
-            try {
-                val i = Intent(Settings.ACTION_SETTINGS)
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(i)
-            } catch (e: Exception) {
+            openSettingsAction(Settings.ACTION_SETTINGS, "system")
+            return true
+        }
+        val sm = Regex(
+            "^(?:open|show|go to|launch) (?:the |my )?(wi-?\\s?fi|bluetooth|display|screen|sound|volume|audio|battery|storage|apps?|application|location|nfc|airplane|aeroplane)(?: mode)? settings(?: app)?$"
+        ).find(t)
+        if (sm != null) {
+            val w = sm.groupValues[1]
+            val action: String = when {
+                w.startsWith("wi") -> Settings.ACTION_WIFI_SETTINGS
+                w == "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+                w == "display" || w == "screen" -> Settings.ACTION_DISPLAY_SETTINGS
+                w == "sound" || w == "volume" || w == "audio" -> Settings.ACTION_SOUND_SETTINGS
+                w == "battery" -> if (Build.VERSION.SDK_INT >= 22) Settings.ACTION_BATTERY_SAVER_SETTINGS else Settings.ACTION_SETTINGS
+                w == "storage" -> Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+                w.startsWith("app") -> Settings.ACTION_APPLICATION_SETTINGS
+                w == "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+                w == "nfc" -> Settings.ACTION_NFC_SETTINGS
+                else -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
             }
+            openSettingsAction(action, w)
             return true
         }
         if (Regex("^(open|show) (the )?(notifications|notification panel|notification shade)$").containsMatchIn(t)) {
@@ -910,22 +1026,210 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun runAiFallback(query: String) {
-        val engine = prefs.getString("ai_engine", "perplexity") ?: "perplexity"
-        val enc = URLEncoder.encode(query, "UTF-8")
-        val url = if (engine == "chatgpt") {
-            "https://chatgpt.com/?q=$enc"
-        } else {
-            "https://www.perplexity.ai/search?q=$enc"
+    private fun cleanAnswer(raw: String): String {
+        var s = raw
+        s = s.replace(Regex("\\[\\d+\\]"), "")
+        s = s.replace(Regex("[*#`]"), "")
+        s = s.replace(Regex("\\s+"), " ").trim()
+        s = s.replace(Regex("\\s+([.,!?;:])"), "\$1")
+        return s
+    }
+
+    private fun firstSentences(text: String, count: Int): String {
+        val parts = text.trim().split(Regex("(?<=[.!?])\\s+"))
+        return parts.take(count).joinToString(" ").trim()
+    }
+
+    private fun topicOf(q: String): String {
+        var s = q.lowercase().trim().trimEnd('?', '.', '!').trim()
+        val prefixes = listOf(
+            "what do you know about", "tell me about", "who is", "who was", "who are", "what is", "what was",
+            "what are", "what's", "who's", "tell me", "define", "meaning of", "explain", "search for",
+            "look up", "where is", "when was", "when is"
+        )
+        for (p in prefixes) {
+            if (s.startsWith("$p ")) {
+                s = s.substring(p.length).trim()
+                break
+            }
         }
+        s = s.replace(Regex("^(the|a|an)\\s+"), "")
+        return s.trim()
+    }
+
+    private fun readStream(conn: HttpURLConnection): String? {
+        val code = conn.responseCode
+        if (code !in 200..299) return null
+        return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
+    private fun httpGet(urlStr: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val c = URL(urlStr).openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "GET"
+            c.connectTimeout = 8000
+            c.readTimeout = 8000
+            c.setRequestProperty("User-Agent", "JARVIS/5.0 (Android)")
+            c.setRequestProperty("Accept", "application/json")
+            readStream(c)
+        } catch (e: Exception) {
+            null
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun queryPerplexity(q: String, key: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val msgs = JSONArray()
+            msgs.put(
+                JSONObject()
+                    .put("role", "system")
+                    .put(
+                        "content",
+                        "You are J.A.R.V.I.S., a voice assistant. Answer in at most two concise spoken sentences. No markdown, no lists, no citations."
+                    )
+            )
+            msgs.put(JSONObject().put("role", "user").put("content", q))
+            val body = JSONObject().put("model", "sonar").put("messages", msgs).toString()
+            val c = URL("https://api.perplexity.ai/chat/completions").openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = 10000
+            c.readTimeout = 20000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val resp = readStream(c)
+            if (resp == null) {
+                null
+            } else {
+                val content = JSONObject(resp)
+                    .getJSONArray("choices")
+                    .getJSONObject(0)
+                    .getJSONObject("message")
+                    .getString("content")
+                val cleaned = cleanAnswer(content)
+                if (cleaned.isBlank()) null else cleaned
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun queryDuck(term: String): String? {
+        if (term.isBlank()) return null
+        return try {
+            val url = "https://api.duckduckgo.com/?q=" + URLEncoder.encode(term, "UTF-8") +
+                "&format=json&no_html=1&skip_disambig=1"
+            val body = httpGet(url)
+            if (body == null || body.isBlank()) {
+                null
+            } else {
+                val o = JSONObject(body)
+                var a = o.optString("AbstractText", "")
+                if (a.isBlank()) {
+                    val ans = o.opt("Answer")
+                    if (ans is String) a = ans
+                }
+                if (a.isBlank()) a = o.optString("Definition", "")
+                if (a.isBlank()) null else cleanAnswer(a)
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun titleCase(s: String): String {
+        return s.split(" ").filter { it.isNotEmpty() }.joinToString(" ") { w ->
+            w.substring(0, 1).uppercase() + w.substring(1)
+        }
+    }
+
+    private fun queryWikipedia(topic: String): String? {
+        if (topic.isBlank()) return null
+        val first = topic.substring(0, 1).uppercase() + topic.substring(1)
+        val titles = listOf(titleCase(topic), first).distinct()
+        for (title in titles) {
+            try {
+                val enc = URLEncoder.encode(title.replace(" ", "_"), "UTF-8").replace("+", "%20")
+                val body = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/$enc")
+                if (body != null && body.isNotBlank()) {
+                    val o = JSONObject(body)
+                    val type = o.optString("type", "")
+                    val extract = o.optString("extract", "")
+                    if (type != "disambiguation" && extract.isNotBlank()) return cleanAnswer(extract)
+                }
+            } catch (e: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun queryFree(q: String): String? {
+        val topic = topicOf(q)
+        var answer: String? = null
+        if (topic.isNotEmpty()) answer = queryDuck(topic)
+        if (answer.isNullOrBlank() && topic != q.lowercase().trim()) answer = queryDuck(q)
+        if (answer.isNullOrBlank()) answer = queryWikipedia(if (topic.isNotEmpty()) topic else q)
+        return answer
+    }
+
+    private fun openPerplexityWeb(query: String) {
         try {
-            val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            val enc = URLEncoder.encode(query, "UTF-8")
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.perplexity.ai/search?q=$enc"))
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
-            speak(if (engine == "chatgpt") "Consulting ChatGPT, sir" else "Consulting Perplexity, sir")
         } catch (e: Exception) {
-            speak("I could not reach the AI brain")
         }
+    }
+
+    private fun runAiAnswer(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        showAnswer(q, "Thinking...")
+        val key = (prefs.getString("pplx_key", "") ?: "").trim()
+        Thread {
+            var answer: String? = null
+            var viaApi = false
+            if (key.isNotEmpty()) {
+                answer = queryPerplexity(q, key)
+                viaApi = !answer.isNullOrBlank()
+            }
+            if (answer.isNullOrBlank()) {
+                answer = queryFree(q)
+            }
+            val finalAnswer = answer
+            val finalViaApi = viaApi
+            runOnUiThread {
+                if (finalAnswer.isNullOrBlank()) {
+                    showAnswer(q, "No direct answer found. Opening Perplexity.")
+                    speak("Opening Perplexity for that, sir")
+                    openPerplexityWeb(q)
+                } else {
+                    showAnswer(q, finalAnswer)
+                    if (finalViaApi) {
+                        speak(finalAnswer.take(3900))
+                    } else {
+                        speak(firstSentences(finalAnswer, 2).take(3900))
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun toggleWakeGuardInternal() {
@@ -958,14 +1262,13 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun setAiEngine(engine: String) {
-            val value = if (engine.lowercase().contains("chat")) "chatgpt" else "perplexity"
-            prefs.edit().putString("ai_engine", value).apply()
+        fun setPerplexityKey(key: String) {
+            prefs.edit().putString("pplx_key", key.trim()).apply()
         }
 
         @JavascriptInterface
-        fun getAiEngine(): String {
-            return prefs.getString("ai_engine", "perplexity") ?: "perplexity"
+        fun hasPerplexityKey(): Boolean {
+            return (prefs.getString("pplx_key", "") ?: "").trim().isNotEmpty()
         }
 
         @JavascriptInterface
