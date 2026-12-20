@@ -6,7 +6,7 @@
 <title>My Jarvis</title>
 <style>
 :root{
-  --c:#00d4ff; --bg:#060b10; --panel:rgba(2,22,32,.62);
+  --c:#00d4ff; --bg:#060b10; --panel:rgba(2,22,32,.72);
   --line:rgba(0,212,255,.28); --txt:#bff4ff; --dim:#5fa6b8;
   --warn:#ff5a46; --ok:#3dffb0;
 }
@@ -21,7 +21,7 @@ input{-webkit-user-select:text;user-select:text}
 ::-webkit-scrollbar{display:none}
 
 #bg{
-  position:fixed;inset:0;z-index:0;
+  position:fixed;inset:0;z-index:0;transform:translateZ(0);
   background:
     radial-gradient(ellipse at 50% 50%,rgba(0,150,200,.22) 0%,rgba(0,60,90,.10) 38%,rgba(0,0,0,0) 72%),
     linear-gradient(rgba(0,212,255,.045) 1px,transparent 1px) 0 0/40px 40px,
@@ -34,45 +34,43 @@ input{-webkit-user-select:text;user-select:text}
   background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.65) 100%);
 }
 
-#app{position:relative;z-index:1;display:grid;grid-template-rows:3.2rem 1fr;width:100vw;height:100vh}
+#app{position:relative;z-index:1;display:grid;grid-template-rows:3.2rem 1fr 3rem;width:100vw;height:100vh}
 
-/* ---------- top bar ---------- */
 #bar{
-  display:flex;align-items:center;gap:1.2rem;padding:0 1rem;
+  display:flex;align-items:center;gap:1rem;padding:0 1rem;
   border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,rgba(0,40,60,.65),rgba(0,10,16,.55));
+  background:linear-gradient(180deg,rgba(0,40,60,.7),rgba(0,10,16,.6));
 }
-.brand{font-weight:800;letter-spacing:.3em;color:var(--c);text-shadow:0 0 8px var(--c);font-size:1.2rem;white-space:nowrap}
-.clock{display:flex;align-items:baseline;gap:.7rem;white-space:nowrap}
-#time{font-size:1.8rem;font-weight:700;letter-spacing:.08em;text-shadow:0 0 8px rgba(0,212,255,.7)}
-#date{color:var(--dim);letter-spacing:.12em;font-size:1rem}
+.brand{font-weight:800;letter-spacing:.22em;color:var(--c);font-size:1.15rem;white-space:nowrap}
+.clock{display:flex;align-items:baseline;gap:.6rem;white-space:nowrap}
+#time{font-size:1.7rem;font-weight:700;letter-spacing:.06em}
+#date{color:var(--dim);letter-spacing:.1em;font-size:.95rem}
 .sp{flex:1}
-.stat{display:flex;flex-direction:column;line-height:1.1;min-width:5.5rem;white-space:nowrap}
-.stat > span{font-size:.7rem;letter-spacing:.22em;color:var(--dim)}
-.stat > b{font-size:1.1rem;color:var(--txt);letter-spacing:.06em;font-weight:700}
-.bb{display:inline-block;width:2rem;height:.8rem;border:1px solid var(--c);vertical-align:middle;position:relative;margin-right:.35rem}
-.bb > span{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c);box-shadow:0 0 6px var(--c)}
-.bb.low > span{background:var(--warn);box-shadow:0 0 6px var(--warn)}
-.chg{color:var(--ok);font-style:normal;font-size:.85rem;letter-spacing:.1em}
+.stat{display:flex;flex-direction:column;line-height:1.1;min-width:4.6rem;white-space:nowrap}
+.stat > span{font-size:.68rem;letter-spacing:.2em;color:var(--dim)}
+.stat > b{font-size:1.05rem;color:var(--txt);letter-spacing:.05em;font-weight:700}
+.bb{display:inline-block;width:1.8rem;height:.75rem;border:1px solid var(--c);vertical-align:middle;position:relative;margin-right:.3rem}
+.bb > span{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c)}
+.bb.low > span{background:var(--warn)}
+.chg{color:var(--ok);font-style:normal;font-size:.8rem;letter-spacing:.08em}
 #muteBtn{
-  font:inherit;font-weight:700;letter-spacing:.14em;font-size:.95rem;color:var(--c);
-  background:rgba(0,212,255,.08);border:1px solid var(--c);padding:.45rem .9rem;border-radius:.25rem;
+  font:inherit;font-weight:700;letter-spacing:.1em;font-size:.9rem;color:var(--c);
+  background:rgba(0,212,255,.08);border:1px solid var(--c);padding:.42rem .7rem;border-radius:.25rem;white-space:nowrap;
 }
 #muteBtn:active{background:rgba(0,212,255,.4)}
 #muteBtn.warn{color:var(--warn);border-color:var(--warn);background:rgba(255,90,70,.12)}
 
-/* wake guard pill */
 .pill{
-  font:inherit;font-weight:700;letter-spacing:.14em;font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;
+  font:inherit;font-weight:700;letter-spacing:.08em;font-size:.78rem;padding:.4rem .65rem;border-radius:2rem;
   border:1px solid var(--warn);color:var(--warn);background:rgba(255,90,70,.1);white-space:nowrap;
 }
+.pill:active{background:rgba(0,212,255,.35)}
 .pill.on{
-  border-color:var(--c);color:var(--c);background:rgba(0,212,255,.12);
-  box-shadow:0 0 10px rgba(0,212,255,.7);animation:pillGlow 2.4s ease-in-out infinite alternate;
+  border-color:var(--c);color:var(--c);background:rgba(0,212,255,.14);
+  animation:pillPulse 2.4s ease-in-out infinite alternate;will-change:opacity;
 }
-@keyframes pillGlow{from{box-shadow:0 0 5px rgba(0,212,255,.35)}to{box-shadow:0 0 17px rgba(0,212,255,.95)}}
+@keyframes pillPulse{from{opacity:.72}to{opacity:1}}
 
-/* ---------- main layout ---------- */
 main{display:grid;grid-template-columns:23% 1fr 23%;gap:.8rem;padding:.8rem;min-height:0;min-width:0}
 .col{display:flex;flex-direction:column;gap:.8rem;min-height:0;min-width:0}
 #center{position:relative;min-width:0;min-height:0}
@@ -85,22 +83,20 @@ main{display:grid;grid-template-columns:23% 1fr 23%;gap:.8rem;padding:.8rem;min-
 .panel::before,.panel::after{content:"";position:absolute;width:.9rem;height:.9rem;border:2px solid var(--c);pointer-events:none}
 .panel::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
 .panel::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
-.panel.flashPanel{animation:flashPanel 1.2s ease-out}
-@keyframes flashPanel{0%{box-shadow:0 0 0 rgba(0,212,255,0)}30%{box-shadow:0 0 22px rgba(0,212,255,.9);border-color:var(--c)}100%{box-shadow:0 0 0 rgba(0,212,255,0)}}
-.ph{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;letter-spacing:.2em;color:var(--c);font-weight:700;margin-bottom:.5rem;text-transform:uppercase;white-space:nowrap}
-.ph small{color:var(--dim);letter-spacing:.1em;font-weight:400;font-size:.8rem}
+.panel.flashPanel{animation:flashPanel .9s ease-out;will-change:transform}
+@keyframes flashPanel{0%{transform:scale(1)}30%{transform:scale(1.025)}100%{transform:scale(1)}}
+.ph{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;letter-spacing:.2em;color:var(--c);font-weight:700;margin-bottom:.5rem;text-transform:uppercase;white-space:nowrap}
+.ph small{color:var(--dim);letter-spacing:.1em;font-weight:400;font-size:.78rem}
 .grow{flex:1}
 
-/* ---------- wifi ---------- */
 .wf{display:flex;align-items:center;gap:.9rem}
-.sigbars{display:flex;align-items:flex-end;gap:.25rem;height:2.4rem}
+.sigbars{display:flex;align-items:flex-end;gap:.25rem;height:2.2rem}
 .sigbars i{display:block;width:.5rem;background:rgba(0,212,255,.18)}
 .sigbars i:nth-child(1){height:25%}.sigbars i:nth-child(2){height:50%}.sigbars i:nth-child(3){height:75%}.sigbars i:nth-child(4){height:100%}
-.sigbars i.on{background:var(--c);box-shadow:0 0 6px var(--c)}
-.wf .big{font-size:2rem;font-weight:700;text-shadow:0 0 8px rgba(0,212,255,.6)}
-.wfsub{color:var(--dim);font-size:.85rem;letter-spacing:.14em}
+.sigbars i.on{background:var(--c)}
+.wf .big{font-size:1.9rem;font-weight:700}
+.wfsub{color:var(--dim);font-size:.82rem;letter-spacing:.14em}
 
-/* ---------- todo ---------- */
 .addrow{display:flex;gap:.4rem;margin-bottom:.5rem}
 .addrow input{
   flex:1;min-width:0;font:inherit;font-size:1rem;color:var(--txt);background:rgba(0,0,0,.35);
@@ -113,64 +109,77 @@ main{display:grid;grid-template-columns:23% 1fr 23%;gap:.8rem;padding:.8rem;min-
 }
 .addrow button:active{background:rgba(0,212,255,.45)}
 #todoList{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow-y:auto}
-#todoList li{display:flex;align-items:center;gap:.6rem;padding:.45rem .2rem;border-bottom:1px dashed rgba(0,212,255,.15);font-size:1.05rem}
+#todoList li{display:flex;align-items:center;gap:.6rem;padding:.4rem .2rem;border-bottom:1px dashed rgba(0,212,255,.15);font-size:1.02rem}
 #todoList li.empty{color:var(--dim);justify-content:center;border:none;letter-spacing:.08em}
-.chk{width:1.2rem;height:1.2rem;border:2px solid var(--c);border-radius:.2rem;flex:none;position:relative}
-li.done .chk{background:var(--c);box-shadow:0 0 6px var(--c)}
+.chk{width:1.15rem;height:1.15rem;border:2px solid var(--c);border-radius:.2rem;flex:none;position:relative}
+li.done .chk{background:var(--c)}
 li.done .chk::after{content:"";position:absolute;left:.3rem;top:.02rem;width:.28rem;height:.6rem;border:solid #02222c;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tx{flex:1;word-break:break-word}
 li.done .tx{text-decoration:line-through;color:var(--dim)}
 .del{font:inherit;color:var(--warn);background:none;border:none;font-size:1.2rem;padding:0 .4rem}
 
-/* ---------- launcher ---------- */
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
 .tile{
   font:inherit;color:var(--txt);background:rgba(0,212,255,.07);border:1px solid var(--line);border-radius:.25rem;
-  padding:.55rem .2rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.9rem;letter-spacing:.06em;
+  padding:.5rem .2rem;display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.88rem;letter-spacing:.06em;
 }
-.tile .ic{font-size:1.5rem;color:var(--c);text-shadow:0 0 8px var(--c);line-height:1.1}
+.tile .ic{font-size:1.4rem;color:var(--c);line-height:1.1}
 .tile:active{background:rgba(0,212,255,.38)}
 
-/* ---------- weather ---------- */
 .wxMain{display:flex;align-items:center;gap:.9rem}
-#wxTemp{font-size:3.6rem;font-weight:700;line-height:1;text-shadow:0 0 12px rgba(0,212,255,.7);cursor:pointer;white-space:nowrap}
-#wxCond{font-size:1.2rem;font-weight:700;letter-spacing:.08em}
-#wxDet{color:var(--dim);font-size:.85rem;letter-spacing:.06em;margin-top:.2rem}
+#wxTemp{font-size:3.4rem;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap}
+#wxCond{font-size:1.15rem;font-weight:700;letter-spacing:.08em}
+#wxDet{color:var(--dim);font-size:.82rem;letter-spacing:.06em;margin-top:.2rem}
 .wxDays{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
-.wxDays > div{border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.4rem .5rem;border-radius:.2rem}
-.wxDays span{display:block;font-size:.7rem;letter-spacing:.2em;color:var(--dim)}
-.wxDays b{display:block;font-size:1.1rem}
-.wxDays small{display:block;color:var(--dim);font-size:.8rem}
+.wxDays > div{border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.35rem .5rem;border-radius:.2rem}
+.wxDays span{display:block;font-size:.68rem;letter-spacing:.2em;color:var(--dim)}
+.wxDays b{display:block;font-size:1.05rem}
+.wxDays small{display:block;color:var(--dim);font-size:.78rem}
 #wxLocBtn{cursor:pointer}
 #cityIn{
   display:none;width:100%;font:inherit;font-size:1rem;color:var(--txt);background:rgba(0,0,0,.45);
   border:1px solid var(--c);border-radius:.2rem;padding:.35rem .5rem;margin-bottom:.5rem;outline:none;
 }
 
-/* ---------- log ---------- */
 #logList{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden}
-#logList li{display:flex;gap:.6rem;font-size:.95rem;padding:.25rem 0;border-bottom:1px dashed rgba(0,212,255,.12);white-space:nowrap}
+#logList li{display:flex;gap:.6rem;font-size:.92rem;padding:.22rem 0;border-bottom:1px dashed rgba(0,212,255,.12);white-space:nowrap}
 #logList li i{font-style:normal;color:var(--dim);flex:none}
 #logList li span{overflow:hidden;text-overflow:ellipsis}
 #logList li:first-child span{color:var(--c)}
 
-/* ---------- graph / now playing ---------- */
-#graph{display:flex;align-items:flex-end;gap:.18rem;height:4rem}
-#graph i{flex:1;height:10%;background:linear-gradient(0deg,#00d4ff,#0a6f8f);box-shadow:0 0 4px rgba(0,212,255,.6);transition:height .14s linear}
+#graph{display:flex;align-items:flex-end;gap:.18rem;height:3.6rem}
+#graph i{
+  flex:1;height:100%;transform-origin:50% 100%;transform:scaleY(.1);transition:transform .25s linear;will-change:transform;
+  background:linear-gradient(0deg,#00d4ff,#0a6f8f);
+}
 #graph i.aud{background:linear-gradient(0deg,#4aa8ff,#1b3f9a)}
-.gl{display:flex;justify-content:space-around;font-size:.7rem;letter-spacing:.3em;color:var(--dim);margin:.2rem 0 .5rem}
-.np{display:flex;align-items:center;gap:.7rem;border:1px solid var(--line);background:rgba(0,0,0,.3);padding:.4rem .6rem;border-radius:.2rem}
-.np .note{font-size:1.4rem;color:var(--c);text-shadow:0 0 8px var(--c)}
+.gl{display:flex;justify-content:space-around;font-size:.68rem;letter-spacing:.3em;color:var(--dim);margin:.2rem 0 .45rem}
+.np{display:flex;align-items:center;gap:.7rem;border:1px solid var(--line);background:rgba(0,0,0,.3);padding:.35rem .6rem;border-radius:.2rem}
+.np .note{font-size:1.3rem;color:var(--c)}
 .np .nt{flex:1;min-width:0;line-height:1.15}
-.np .nt b{display:block;font-size:.95rem;letter-spacing:.1em;white-space:nowrap}
-.np .nt small{color:var(--dim);font-size:.75rem;letter-spacing:.08em}
+.np .nt b{display:block;font-size:.92rem;letter-spacing:.1em;white-space:nowrap}
+.np .nt small{color:var(--dim);font-size:.74rem;letter-spacing:.08em}
 .npBar{width:30%;height:.35rem;background:rgba(0,212,255,.15);position:relative;overflow:hidden}
-.npBar i{position:absolute;left:0;top:0;bottom:0;width:30%;background:var(--c);box-shadow:0 0 6px var(--c)}
+.npBar i{position:absolute;left:0;top:0;bottom:0;width:30%;background:var(--c);transform:translateX(-100%);will-change:transform}
 .np.active .npBar i{animation:npSlide 2.4s linear infinite}
-@keyframes npSlide{0%{left:-30%}100%{left:100%}}
+@keyframes npSlide{0%{transform:translateX(-100%)}100%{transform:translateX(335%)}}
 
-/* ---------- reactor svg ---------- */
-.spin{transform-box:view-box;transform-origin:50% 50%;animation:spin 60s linear infinite}
+#cmdBar{
+  display:flex;align-items:center;gap:.7rem;padding:0 1rem;
+  border-top:1px solid var(--line);background:rgba(0,10,16,.8);
+}
+#cmdIn{
+  flex:1;min-width:0;font:inherit;font-size:1.02rem;color:var(--txt);background:rgba(0,0,0,.4);
+  border:1px solid var(--line);border-radius:.25rem;padding:.4rem .7rem;outline:none;
+}
+#cmdIn:focus{border-color:var(--c)}
+#cmdSend{
+  font:inherit;font-weight:700;letter-spacing:.14em;font-size:.9rem;color:var(--c);
+  background:rgba(0,212,255,.12);border:1px solid var(--c);border-radius:.25rem;padding:.42rem 1.1rem;
+}
+#cmdSend:active{background:rgba(0,212,255,.45)}
+
+.spin{transform-box:view-box;transform-origin:50% 50%;animation:spin 60s linear infinite;will-change:transform}
 .spin.s2{animation-duration:90s;animation-direction:reverse}
 .spin.s3{animation-duration:45s}
 .spin.s4{animation-duration:28s;animation-direction:reverse}
@@ -191,48 +200,45 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
 .ct.big{font-size:44px;font-weight:700;letter-spacing:2px}
 .ct.mid{font-size:19px;letter-spacing:5px;fill:#9fe9ff}
 .ct.sm{font-size:15px;letter-spacing:4px;fill:#00d4ff;font-weight:700}
-.coreCircle{animation:breathe 4s ease-in-out infinite alternate}
+.coreCircle{animation:breathe 4s ease-in-out infinite alternate;will-change:opacity}
 @keyframes breathe{from{opacity:.75}to{opacity:1}}
-.pulse{fill:none;stroke:#00d4ff;stroke-width:4;opacity:0;transform-box:fill-box;transform-origin:center}
+.pulse{fill:none;stroke:#00d4ff;stroke-width:4;opacity:0;transform-box:fill-box;transform-origin:center;will-change:transform}
 #reactor.listening .pulse{animation:pulse 2.1s ease-out infinite}
-#reactor.listening .pulse:nth-of-type(2){animation-delay:.7s}
-#reactor.listening .pulse:nth-of-type(3){animation-delay:1.4s}
+#reactor.listening .pulse.p2{animation-delay:.7s}
+#reactor.listening .pulse.p3{animation-delay:1.4s}
 @keyframes pulse{0%{transform:scale(1);opacity:.95}100%{transform:scale(2.35);opacity:0}}
 #reactor.listening .coreCircle{animation:listenGlow .6s ease-in-out infinite alternate}
-@keyframes listenGlow{from{opacity:.8}to{opacity:1;stroke-width:6}}
+@keyframes listenGlow{from{opacity:.8}to{opacity:1}}
 #reactor.listening #cStatus{fill:#ffffff}
-#reactor.wakeFlash{animation:wakeFlash 1.8s ease-out}
-@keyframes wakeFlash{
-  0%{filter:brightness(3.2) saturate(1.5) drop-shadow(0 0 36px #00d4ff)}
-  100%{filter:brightness(1) saturate(1) drop-shadow(0 0 0 rgba(0,212,255,0))}
-}
+#flashDisc{opacity:0;pointer-events:none;will-change:opacity}
+#reactor.wakeFlash #flashDisc{animation:flashDisc 1.4s ease-out}
+@keyframes flashDisc{0%{opacity:.6}100%{opacity:0}}
 
-/* ---------- wake guard modal ---------- */
-.modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,6,10,.78)}
+.modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,6,10,.85)}
 .modal.show{display:flex}
 .mbox{
   position:relative;width:46rem;max-width:94vw;max-height:94vh;overflow-y:auto;
-  background:rgba(2,20,30,.97);border:1px solid var(--c);box-shadow:0 0 34px rgba(0,212,255,.35);
+  background:rgba(2,20,30,.98);border:1px solid var(--c);
   border-radius:.4rem;padding:1rem 1.3rem 1.1rem;
 }
 .mbox::before,.mbox::after{content:"";position:absolute;width:1.1rem;height:1.1rem;border:2px solid var(--c);pointer-events:none}
 .mbox::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
 .mbox::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
-.mh{display:flex;justify-content:space-between;align-items:center;color:var(--c);font-weight:800;letter-spacing:.25em;font-size:1.2rem;text-shadow:0 0 8px var(--c);margin-bottom:.8rem}
+.mh{display:flex;justify-content:space-between;align-items:center;color:var(--c);font-weight:800;letter-spacing:.25em;font-size:1.2rem;margin-bottom:.8rem}
 .mh button{font:inherit;font-size:1.3rem;color:var(--txt);background:none;border:1px solid var(--line);border-radius:.25rem;padding:.1rem .7rem}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 0;border-top:1px dashed rgba(0,212,255,.2)}
 .mrow b{display:block;letter-spacing:.12em;font-size:1.05rem}
 .mrow small{display:block;color:var(--dim);font-size:.85rem;letter-spacing:.04em;margin-top:.15rem}
 .sw{flex:none;width:4rem;height:2rem;border:2px solid var(--c);border-radius:2rem;position:relative;background:rgba(0,0,0,.4)}
-.sw i{position:absolute;top:.2rem;left:.25rem;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--dim);transition:left .15s,background .15s}
-.sw.on{background:rgba(0,212,255,.25);box-shadow:0 0 10px rgba(0,212,255,.6)}
-.sw.on i{left:2.1rem;background:var(--c);box-shadow:0 0 8px var(--c)}
+.sw i{position:absolute;top:.2rem;left:.25rem;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--dim);transition:transform .15s;will-change:transform}
+.sw.on{background:rgba(0,212,255,.25)}
+.sw.on i{transform:translateX(1.85rem);background:var(--c)}
 .seg{display:flex;gap:.5rem;margin-top:.5rem}
 .seg button{
   flex:1;font:inherit;font-weight:700;letter-spacing:.14em;font-size:1rem;color:var(--txt);
   background:rgba(0,212,255,.06);border:1px solid var(--line);border-radius:.25rem;padding:.6rem 0;
 }
-.seg button.on{background:rgba(0,212,255,.35);border-color:var(--c);color:#fff;box-shadow:0 0 10px rgba(0,212,255,.5)}
+.seg button.on{background:rgba(0,212,255,.35);border-color:var(--c);color:#fff}
 .steps{display:flex;flex-direction:column;gap:.55rem;padding-top:.7rem;border-top:1px dashed rgba(0,212,255,.2)}
 .step{
   display:flex;justify-content:space-between;align-items:center;font:inherit;font-weight:700;letter-spacing:.1em;
@@ -240,7 +246,7 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
   border-radius:.25rem;padding:.75rem .9rem;text-align:left;
 }
 .step:active{background:rgba(0,212,255,.4)}
-.step.primary{background:rgba(0,212,255,.25);box-shadow:0 0 12px rgba(0,212,255,.45)}
+.step.primary{background:rgba(0,212,255,.25)}
 .st{font-size:.85rem;letter-spacing:.14em}
 .st.ok{color:var(--ok)}
 .st.req{color:var(--warn)}
@@ -262,13 +268,13 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
     <div class="stat"><span>BATTERY</span><b><span class="bb" id="bb"><span id="bbFill"></span></span><em id="battPct" style="font-style:normal">--%</em> <em class="chg" id="battChg"></em></b></div>
     <div class="stat"><span>NETWORK</span><b id="topWifi">--</b></div>
     <div class="stat"><span>RAM</span><b id="topRam">--%</b></div>
-    <div class="stat"><span>STORAGE</span><b id="topStore">--</b></div>
+    <div class="stat"><span>FREE</span><b id="topStore">--</b></div>
     <button id="wakePill" class="pill" type="button">WAKE GUARD: OFF</button>
+    <button id="appPill" class="pill" type="button">APP CONTROL: OFF</button>
     <button id="muteBtn" type="button"><span id="muteTxt">SOUND ON</span></button>
   </header>
 
   <main>
-    <!-- LEFT -->
     <section class="col" id="left">
       <div class="panel" id="wifiCard">
         <div class="ph"><span>Wi-Fi Link</span><small id="wfState">--</small></div>
@@ -303,7 +309,6 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
       </div>
     </section>
 
-    <!-- CENTER -->
     <section id="center">
       <svg id="reactor" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
         <defs>
@@ -318,17 +323,8 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
             <stop offset="0.6" stop-color="#6b7882"/>
             <stop offset="1" stop-color="#1a2128"/>
           </linearGradient>
-          <filter id="glow" x="-25%" y="-25%" width="150%" height="150%">
-            <feGaussianBlur stdDeviation="3" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <filter id="glowBig" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="9" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
         </defs>
 
-        <!-- backing disc and bezel -->
         <circle cx="400" cy="400" r="372" fill="rgba(0,12,18,0.78)"/>
         <circle cx="400" cy="400" r="385" fill="none" stroke="url(#metal)" stroke-width="14"/>
         <circle cx="400" cy="400" r="393" fill="none" stroke="#00d4ff" stroke-opacity="0.28" stroke-width="1"/>
@@ -337,15 +333,17 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
         <circle cx="400" cy="400" r="356" fill="none" stroke="#00d4ff" stroke-opacity="0.35" stroke-width="1"/>
         <circle cx="400" cy="400" r="296" fill="none" stroke="#00d4ff" stroke-opacity="0.35" stroke-width="1"/>
 
-        <!-- rotating rings -->
-        <g class="spin s1" filter="url(#glow)">
-          <circle class="ring" cx="400" cy="400" r="282" pathLength="360" stroke-width="3" stroke-dasharray="40 5" stroke-opacity="0.9"/>
+        <g class="spin s1">
+          <circle class="ring" cx="400" cy="400" r="282" pathLength="360" stroke-width="7" stroke-dasharray="40 5" stroke-opacity="0.18"/>
+          <circle class="ring" cx="400" cy="400" r="282" pathLength="360" stroke-width="3" stroke-dasharray="40 5" stroke-opacity="0.95"/>
         </g>
         <g class="spin s2"><g id="ticks"></g></g>
-        <g class="spin s3" filter="url(#glow)">
+                <g class="spin s3">
+          <circle class="ring" cx="400" cy="400" r="238" pathLength="360" stroke-width="16" stroke-dasharray="50 10" stroke-opacity="0.15"/>
           <circle class="ring" cx="400" cy="400" r="238" pathLength="360" stroke-width="10" stroke-dasharray="50 10" stroke-opacity="0.75"/>
         </g>
-        <g class="spin s4" filter="url(#glow)">
+        <g class="spin s4">
+          <circle class="ring" cx="400" cy="400" r="205" pathLength="360" stroke-width="9" stroke-dasharray="100 20 60 20 100 20 20 20" stroke-opacity="0.15"/>
           <circle class="ring" cx="400" cy="400" r="205" pathLength="360" stroke-width="4" stroke-dasharray="100 20 60 20 100 20 20 20"/>
         </g>
         <circle class="ring" cx="400" cy="400" r="172" stroke-width="1" stroke-opacity="0.5"/>
@@ -353,17 +351,16 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
           <circle class="ring" cx="400" cy="400" r="150" pathLength="360" stroke-width="5" stroke-dasharray="10 35" stroke-opacity="0.85"/>
         </g>
 
-        <!-- listening pulses -->
-        <circle class="pulse" cx="400" cy="400" r="130"/>
-        <circle class="pulse" cx="400" cy="400" r="130"/>
-        <circle class="pulse" cx="400" cy="400" r="130"/>
+        <circle class="pulse p1" cx="400" cy="400" r="130"/>
+        <circle class="pulse p2" cx="400" cy="400" r="130"/>
+        <circle class="pulse p3" cx="400" cy="400" r="130"/>
 
-        <!-- radial buttons -->
-        <g id="btns"></g>
+                <g id="btns"></g>
 
-        <!-- core -->
+        <circle cx="400" cy="400" r="158" fill="#00d4ff" fill-opacity="0.06"/>
+        <circle cx="400" cy="400" r="143" fill="#00d4ff" fill-opacity="0.12"/>
         <g id="coreBtn" style="cursor:pointer">
-          <circle class="coreCircle" cx="400" cy="400" r="128" fill="url(#coreGlow)" stroke="#00d4ff" stroke-width="3" filter="url(#glowBig)"/>
+          <circle class="coreCircle" cx="400" cy="400" r="128" fill="url(#coreGlow)" stroke="#00d4ff" stroke-width="3"/>
           <circle cx="400" cy="400" r="112" fill="rgba(0,18,28,0.6)" stroke="rgba(190,244,255,0.5)" stroke-width="1"/>
           <text class="ct tiny" x="400" y="352">J.A.R.V.I.S</text>
           <text class="ct big" id="cDate" x="400" y="402">--</text>
@@ -371,10 +368,10 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
           <text class="ct sm" id="cStatus" x="400" y="460">ONLINE</text>
           <circle cx="400" cy="400" r="128" fill="transparent"/>
         </g>
+        <circle id="flashDisc" cx="400" cy="400" r="385" fill="#00d4ff"/>
       </svg>
     </section>
 
-    <!-- RIGHT -->
     <section class="col" id="right">
       <div class="panel" id="wxCard">
         <div class="ph"><span id="wxLocBtn"><span id="wxLoc">LOCATING...</span> &#9998;&#xFE0E;</span><small id="wxNote">OPEN-METEO</small></div>
@@ -409,9 +406,14 @@ li.done .tx{text-decoration:line-through;color:var(--dim)}
       </div>
     </section>
   </main>
+
+  <footer id="cmdBar">
+    <input id="cmdIn" type="text" maxlength="200" placeholder="Type a command or ask anything, sir..." autocomplete="off">
+    <button id="cmdSend" type="button">SEND</button>
+    <button id="aiPill" class="pill on" type="button">PERPLEXITY</button>
+  </footer>
 </div>
 
-<!-- WAKE GUARD SETUP -->
 <div id="wakeModal" class="modal">
   <div class="mbox">
     <div class="mh"><span>WAKE GUARD SETUP</span><button id="wakeClose" type="button">&#10005;</button></div>
@@ -457,8 +459,8 @@ function speak(t){try{if(A)A.speak(t);}catch(e){}}
 
 var DAYS=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
 var MONS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+var CMD_PLACEHOLDER='Type a command or ask anything, sir...';
 
-/* ---------------- SVG build ---------------- */
 var NS='http://www.w3.org/2000/svg';
 function el(tag,attrs,parent){
   var e=document.createElementNS(NS,tag);
@@ -497,20 +499,18 @@ function sector(r1,r2,a1,a2){
   var L=['APPS','DOCS','CTRL','DESK','SYS'],R=['WIFI','CHRM','MUTE','CAM','SET'];
   L.forEach(function(n,i){mk(n,180+(2-i)*26);});
   R.forEach(function(n,i){mk(n,(i-2)*26);});
-  })();
+})();
 
-/* ---------------- clock ---------------- */
 function tickClock(){
   var d=new Date();
   $('time').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
-  $('date').textContent=DAYS[d.getDay()].slice(0,3)+' '+MONS[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();
+  $('date').textContent=DAYS[d.getDay()].slice(0,3)+' '+MONS[d.getMonth()]+' '+d.getDate();
   $('cDay').textContent=DAYS[d.getDay()];
   $('cDate').textContent=MONS[d.getMonth()]+' '+pad(d.getDate());
 }
 tickClock();
 setInterval(tickClock,1000);
 
-/* ---------------- activity log ---------------- */
 var logs=lsGet('jarvis_log',[]);
 if(!Array.isArray(logs))logs=[];
 function renderLog(){
@@ -532,7 +532,6 @@ function addLog(msg){
   renderLog();
 }
 
-/* ---------------- device stats ---------------- */
 var last=null,lastMuted=false;
 var DEMO={battery:78,charging:false,ramPct:54,ramUsedGb:3.2,ramTotalGb:6,storageFreeGb:48.2,storageTotalGb:128,
   network:'wifi',wifiConnected:true,wifiSignal:72,muted:false,volume:60,musicActive:false};
@@ -554,11 +553,11 @@ function updateStats(s){
   $('battPct').textContent=(bp>=0?bp:'--')+'%';
   $('bbFill').style.width=(bp>=0?bp:0)+'%';
   $('bb').classList.toggle('low',bp>=0&&bp<20&&!s.charging);
-  $('battChg').textContent=s.charging?'CHARGING':'';
+  $('battChg').textContent=s.charging?'CHG':'';
   var net=s.wifiConnected?('WI-FI '+s.wifiSignal+'%'):(s.network==='mobile'?'MOBILE':(s.network==='ethernet'?'ETHERNET':(s.network==='none'?'OFFLINE':'ONLINE')));
   $('topWifi').textContent=net;
   $('topRam').textContent=s.ramPct+'%';
-  $('topStore').textContent=s.storageFreeGb+' GB FREE';
+  $('topStore').textContent=s.storageFreeGb+' GB';
   setMuted(s.muted);
 
   var bars=$('sigbars').children,sig=s.wifiConnected?s.wifiSignal:0,k;
@@ -574,10 +573,7 @@ function updateStats(s){
   $('audSub').textContent=s.muted?'MUTED':('VOL '+s.volume+'%');
 }
 function refresh(){updateStats(getStats());}
-refresh();
-setInterval(refresh,3000);
 
-/* ---------------- audio / network graph ---------------- */
 var graph=$('graph'),gbars=[];
 (function(){
   for(var i=0;i<28;i++){var b=document.createElement('i');if(i>=14)b.className='aud';graph.appendChild(b);gbars.push(b);}
@@ -589,11 +585,10 @@ setInterval(function(){
     var h;
     if(i<14){h=8+(sig/100)*30+Math.random()*(12+sig*0.45);}
     else{h=act?(30+Math.random()*70):(6+Math.random()*8);}
-    gbars[i].style.height=Math.min(100,h)+'%';
+    gbars[i].style.transform='scaleY('+(Math.min(100,h)/100).toFixed(2)+')';
   }
-},150);
+},250);
 
-/* ---------------- commands ---------------- */
 function openApp(target,say,label){
   addLog('OPEN '+label);
   speak(say);
@@ -652,22 +647,39 @@ Array.prototype.forEach.call(document.querySelectorAll('.tile'),function(t){
 });
 $('muteBtn').addEventListener('click',doMute);
 
-/* ---------------- listening mode ---------------- */
 var listening=false;
 var wakeTimer=null;
 function setListening(on){
   listening=on;
   $('reactor').classList.toggle('listening',on);
   $('cStatus').textContent=on?'LISTENING':'ONLINE';
+  $('cmdIn').placeholder=on?'Listening...':CMD_PLACEHOLDER;
 }
 $('coreBtn').addEventListener('click',function(){
   clearTimeout(wakeTimer);
-  setListening(!listening);
-  addLog(listening?'LISTENING MODE ON':'LISTENING MODE OFF');
-  speak(listening?'Listening, sir.':'Standing by, sir.');
+  if(A){
+    try{A.startCommandListening();}catch(e){addLog('LISTEN FAILED');}
+  }else{
+    setListening(!listening);
+    addLog(listening?'LISTENING MODE ON':'LISTENING MODE OFF');
+  }
 });
 
-/* Called by the Android app when the wake service opens Jarvis (source: VOICE or CLAP). */
+window.onCommandState=function(s){
+  clearTimeout(wakeTimer);
+  var on=(s==='listening');
+  setListening(on);
+  if(on)addLog('LISTENING FOR COMMAND');
+};
+window.onCommandPartial=function(t){
+  $('cmdIn').placeholder='Hearing: '+t;
+};
+window.onCommandHeard=function(t){
+  addLog('HEARD: '+t);
+};
+window.onCommandReply=function(t){
+  addLog('JARVIS: '+t);
+};
 window.onJarvisWokenUp=function(source){
   var label=(source==='CLAP')?'DOUBLE CLAP':'VOICE';
   addLog('Woken by '+label);
@@ -675,14 +687,56 @@ window.onJarvisWokenUp=function(source){
   r.classList.remove('wakeFlash');
   r.getBoundingClientRect();
   r.classList.add('wakeFlash');
-  setTimeout(function(){r.classList.remove('wakeFlash');},2000);
+  setTimeout(function(){r.classList.remove('wakeFlash');},1600);
   setListening(true);
   clearTimeout(wakeTimer);
   wakeTimer=setTimeout(function(){setListening(false);},20000);
   refresh();
 };
 
-/* ---------------- Wake Guard ---------------- */
+function sendCmd(){
+  var inp=$('cmdIn'),v=inp.value.trim();
+  if(!v)return;
+  inp.value='';
+    addLog('CMD: '+v.slice(0,40));
+  if(!A){addLog('BRIDGE UNAVAILABLE');return;}
+  try{A.runCommand(v);}catch(e){addLog('COMMAND FAILED');}
+  inp.blur();
+}
+$('cmdSend').addEventListener('click',sendCmd);
+$('cmdIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendCmd();}});
+
+var aiEngine='perplexity';
+function renderAi(){
+  $('aiPill').textContent=aiEngine==='chatgpt'?'CHATGPT':'PERPLEXITY';
+}
+function loadAi(){
+  if(A&&A.getAiEngine){
+    try{aiEngine=(A.getAiEngine()==='chatgpt')?'chatgpt':'perplexity';}catch(e){}
+  }
+  renderAi();
+}
+$('aiPill').addEventListener('click',function(){
+  aiEngine=(aiEngine==='chatgpt')?'perplexity':'chatgpt';
+  try{if(A)A.setAiEngine(aiEngine);}catch(e){}
+  renderAi();
+  addLog('AI ENGINE: '+aiEngine.toUpperCase());
+});
+
+var appOn=false;
+function loadApp(){
+  if(A&&A.isAccessibilityEnabled){
+    try{appOn=!!A.isAccessibilityEnabled();}catch(e){}
+  }
+  var p=$('appPill');
+  p.textContent='APP CONTROL: '+(appOn?'ON':'OFF');
+  p.classList.toggle('on',appOn);
+}
+$('appPill').addEventListener('click',function(){
+  addLog('OPEN ACCESSIBILITY SETTINGS');
+  try{if(A)A.openAccessibilitySettings();else addLog('BRIDGE UNAVAILABLE');}catch(e){}
+});
+
 var wake={voiceEnabled:false,clapSensitivity:'MEDIUM',hasOverlayPermission:false,isBatteryUnrestricted:false,isRunning:false,micGranted:false};
 var ui={voice:false,sens:'MEDIUM'};
 var tmpMsg='';
@@ -779,12 +833,18 @@ $('wakeStop').addEventListener('click',function(){
   addLog('WAKE GUARD STOPPED');
   setTimeout(loadWake,700);
 });
-window.addEventListener('focus',loadWake);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)loadWake();});
-setInterval(loadWake,3000);
-loadWake();
 
-/* ---------------- to-do list ---------------- */
+function syncAll(){loadWake();loadApp();}
+window.addEventListener('focus',syncAll);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncAll();});
+
+function tick(){refresh();loadWake();loadApp();}
+refresh();
+loadWake();
+loadApp();
+loadAi();
+setInterval(tick,2000);
+
 var todos=lsGet('jarvis_todos',[]);
 if(!Array.isArray(todos))todos=[];
 var todoSeq=Date.now();
@@ -831,7 +891,6 @@ $('todoList').addEventListener('click',function(ev){
   }
 });
 
-/* ---------------- weather ---------------- */
 var WX={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',
   51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
   61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',
@@ -962,9 +1021,13 @@ $('cityIn').addEventListener('keydown',async function(e){
 updateWeather();
 setInterval(updateWeather,30*60*1000);
 
-/* ---------------- boot ---------------- */
 renderTodos();
 addLog('JARVIS ONLINE');
+if(A&&A.getInstalledAppCount){
+  setTimeout(function(){
+    try{addLog('APPS INDEXED: '+A.getInstalledAppCount());}catch(e){}
+  },1500);
+}
 })();
 </script>
 </body>
