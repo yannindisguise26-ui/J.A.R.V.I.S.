@@ -1,5 +1,6 @@
 package com.jarvis.assistant
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,10 +8,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.drawable.Icon
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
@@ -23,15 +22,10 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sqrt
 
 class JarvisWakeService : Service() {
 
@@ -42,687 +36,409 @@ class JarvisWakeService : Service() {
         @Volatile
         var isPausedForCommand = false
 
-        const val PREFS = "jarvis_wake_prefs"
-        const val KEY_VOICE = "voice_enabled"
-        const val KEY_CLAP = "clap_sensitivity"
-        const val EXTRA_TRIGGER = "WAKE_TRIGGER"
-        const val ACTION_STOP = "com.jarvis.assistant.ACTION_STOP_WAKE"
-
-        private const val TAG = "JarvisWake"
-        private const val CH_GUARD = "jarvis_guard"
-        private const val CH_ALERT = "jarvis_alert"
-        private const val NOTIF_GUARD = 1101
-        private const val NOTIF_ALERT = 1102
-        private const val COOLDOWN_MS = 3000L
-        private const val RESTART_DELAY_MS = 1500L
-        private const val SILENCE_MS = 2000L
-        private const val MUSIC_THRESHOLD_BOOST = 1.35
-        private const val MAX_THRESHOLD = 30000
-
-        fun start(ctx: Context) {
-            val i = Intent(ctx, JarvisWakeService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) {
-                ctx.startForegroundService(i)
-            } else {
-                ctx.startService(i)
-            }
-        }
-
-        fun stop(ctx: Context) {
-            ctx.stopService(Intent(ctx, JarvisWakeService::class.java))
-        }
+        private const val CHANNEL_ID = "jarvis_wake_guard"
+        private const val NOTIFICATION_ID = 4101
+        private const val SAMPLE_RATE = 16000
     }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private lateinit var audioMgr: AudioManager
-    private var cpuLock: PowerManager.WakeLock? = null
-
-    private var audioRecord: AudioRecord? = null
-
-    @Volatile
-    private var clapRunning = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var audioManager: AudioManager? = null
+    private var recognizer: SpeechRecognizer? = null
+    private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var clapThread: Thread? = null
 
     @Volatile
-    private var musicFlag = false
+    private var clapRunning = false
 
     @Volatile
-    private var callFlag = false
+    private var lastActiveTs = 0L
 
-    private var recognizer: SpeechRecognizer? = null
-    private var voiceActive = false
-    private var voiceErrors = 0
-    private var beepMuted = false
-    private var notifWasMuted = false
-    private var systemWasMuted = false
-    private var graceUntil = 0L
-    private var lastBusyAt = -SILENCE_MS
-    private var playbackRegistered = false
+    @Volatile
+    private var wakeTriggeredAt = 0L
 
-    private var pausedApplied = false
-    private var pausedSince = 0L
+    private val restartRunnable = Runnable { tryStartRecognizer() }
 
-    private val trigLock = Any()
-    private var lastTrigger = -COOLDOWN_MS
-
-    private val restartRunnable = Runnable { listenOnce() }
-
-    private val watcher = object : Runnable {
+    private val tickRunnable = object : Runnable {
         override fun run() {
-            applyPause()
-            evaluateMedia()
-            mainHandler.postDelayed(this, 300L)
-        }
-    }
-
-    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            evaluateMedia()
-        }
-    }
-
-    private fun prefs(): SharedPreferences = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    override fun onCreate() {
-        super.onCreate()
-        audioMgr = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        createChannels()
-        val voice = prefs().getBoolean(KEY_VOICE, false)
-        val notif = buildGuardNotification(voice)
-
-        try {
-            if (Build.VERSION.SDK_INT >= 30) {
-                startForeground(NOTIF_GUARD, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            } else {
-                startForeground(NOTIF_GUARD, notif)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "startForeground failed", e)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Log.e(TAG, "RECORD_AUDIO not granted")
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        acquireCpuLock()
-        isRunning = true
-        registerPlayback()
-        restartDetectors()
-        return START_STICKY
-    }
-
-    private fun registerPlayback() {
-        if (playbackRegistered) return
-        try {
-            audioMgr.registerAudioPlaybackCallback(playbackCallback, mainHandler)
-            playbackRegistered = true
-        } catch (e: Exception) {
-            Log.w(TAG, "playback callback registration failed", e)
-        }
-    }
-
-    private fun unregisterPlayback() {
-        if (!playbackRegistered) return
-        try {
-            audioMgr.unregisterAudioPlaybackCallback(playbackCallback)
-        } catch (e: Exception) {
-        }
-        playbackRegistered = false
-    }
-
-    private fun callActive(): Boolean {
-        val m = audioMgr.mode
-        return m == AudioManager.MODE_IN_CALL ||
-                m == AudioManager.MODE_IN_COMMUNICATION ||
-                m == AudioManager.MODE_RINGTONE
-    }
-
-    private fun evaluateMedia() {
-        val now = SystemClock.elapsedRealtime()
-        val call = callActive()
-        val music = audioMgr.isMusicActive
-        callFlag = call
-        musicFlag = music
-        if (!call && !music) return
-        if (!call && now < graceUntil) return
-        lastBusyAt = now
-        if (voiceActive && recognizer != null) {
-            mainHandler.removeCallbacks(restartRunnable)
-            resetRecognizer()
-            scheduleVoiceRestart(700L)
-        }
-    }
-
-    private fun canListenNow(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        if (callActive() || audioMgr.isMusicActive) {
-            lastBusyAt = now
-            return false
-        }
-        return now - lastBusyAt >= SILENCE_MS
-    }
-
-    private fun createChannels() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(CH_GUARD, "Jarvis Always-On Guard", NotificationManager.IMPORTANCE_LOW)
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(CH_ALERT, "Jarvis Wake Alerts", NotificationManager.IMPORTANCE_HIGH)
-        )
-    }
-
-    private fun buildGuardNotification(voice: Boolean): Notification {
-        val open = PendingIntent.getActivity(
-            this, 1,
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val stop = PendingIntent.getService(
-            this, 2,
-            Intent(this, JarvisWakeService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val action = Notification.Action.Builder(
-            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-            "Stop",
-            stop
-        ).build()
-        val text = if (voice) "Listening for double-clap and \"Hey Jarvis\"" else "Listening for double-clap"
-        return Notification.Builder(this, CH_GUARD)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jarvis Always-On Guard")
-            .setContentText(text)
-            .setContentIntent(open)
-            .addAction(action)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setOngoing(true)
-            .build()
-    }
-
-    private fun acquireCpuLock() {
-        try {
-            if (cpuLock?.isHeld == true) return
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis:WakeGuard")
-            lock.setReferenceCounted(false)
-            lock.acquire()
-            cpuLock = lock
-        } catch (e: Exception) {
-            Log.e(TAG, "wake lock failed", e)
-        }
-    }
-
-    private fun restartDetectors() {
-        stopDetectors()
-        val threshold = when (prefs().getString(KEY_CLAP, "MEDIUM")) {
-            "LOW" -> 20000
-            "HIGH" -> 7000
-            else -> 13000
-        }
-        startClapDetector(threshold)
-        if (prefs().getBoolean(KEY_VOICE, false)) {
-            startVoiceWake()
-        }
-        mainHandler.post(watcher)
-    }
-
-    private fun stopDetectors() {
-        mainHandler.removeCallbacks(watcher)
-        pausedApplied = false
-        stopVoiceWake()
-        stopClapDetector()
-    }
-
-    private fun applyPause() {
-        val now = SystemClock.elapsedRealtime()
-        if (isPausedForCommand) {
-            if (!pausedApplied) {
-                pausedApplied = true
-                pausedSince = now
-                mainHandler.removeCallbacks(restartRunnable)
-                resetRecognizer()
-            } else if (now - pausedSince > 25000L) {
+            if (!isRunning) return
+            val now = SystemClock.elapsedRealtime()
+            if (!isPausedForCommand) {
+                wakeTriggeredAt = 0L
+            } else if (wakeTriggeredAt != 0L && now - wakeTriggeredAt > 25000L) {
                 isPausedForCommand = false
+                wakeTriggeredAt = 0L
             }
-        } else if (pausedApplied) {
-            pausedApplied = false
-            if (voiceActive) scheduleVoiceRestart(RESTART_DELAY_MS)
-        }
-    }
-
-    private fun startClapDetector(threshold: Int) {
-        if (clapThread != null) return
-        clapRunning = true
-        val t = Thread({ clapLoop(threshold) }, "JarvisClapDetector")
-        clapThread = t
-        t.start()
-    }
-
-    private fun stopClapDetector() {
-        clapRunning = false
-        try {
-            audioRecord?.stop()
-        } catch (e: Exception) {
-        }
-        try {
-            clapThread?.join(1000)
-        } catch (e: Exception) {
-        }
-        clapThread = null
-    }
-
-    private fun clapLoop(threshold: Int) {
-        val sampleRate = 16000
-        val minBuf = AudioRecord.getMinBufferSize(
-            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minBuf <= 0) {
-            Log.e(TAG, "Bad AudioRecord buffer size: $minBuf")
-            return
-        }
-        val frameSize = 640
-        val frameMs = 40
-        val rec = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                max(minBuf, frameSize * 2 * 8)
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "AudioRecord create failed", e)
-            return
-        }
-        if (rec.state != AudioRecord.STATE_INITIALIZED) {
-            Log.e(TAG, "AudioRecord not initialized")
-            rec.release()
-            return
-        }
-        audioRecord = rec
-
-        val frame = ShortArray(frameSize)
-        var recording = false
-        var noise = 300.0
-        var prevOver = false
-        var quietRun = 0
-        var firstSet = false
-        var firstAt = 0L
-        var lastSpikeAt = 0L
-
-        try {
-            while (clapRunning) {
-                if (isPausedForCommand) {
-                    if (recording) {
-                        try {
-                            rec.stop()
-                        } catch (e: Exception) {
-                        }
-                        recording = false
-                    }
-                    try {
-                        Thread.sleep(120)
-                    } catch (e: InterruptedException) {
-                        break
-                    }
-                    continue
-                }
-
-                if (!recording) {
-                    try {
-                        rec.startRecording()
-                        recording = true
-                    } catch (e: Exception) {
-                        try {
-                            Thread.sleep(300)
-                        } catch (ie: InterruptedException) {
-                            break
-                        }
-                        continue
-                    }
-                    prevOver = false
-                    quietRun = 0
-                    firstSet = false
-                }
-
-                val n = rec.read(frame, 0, frameSize)
-                if (n < 0) break
-                if (n == 0) {
-                    try {
-                        Thread.sleep(20)
-                    } catch (e: InterruptedException) {
-                        break
-                    }
-                    continue
-                }
-
-                val eff = if (musicFlag) {
-                    min((threshold * MUSIC_THRESHOLD_BOOST).toInt(), MAX_THRESHOLD)
-                } else {
-                    threshold
-                }
-                val quietLevel = eff * 0.4
-
-                var peak = 0
-                var sumSq = 0.0
-                for (i in 0 until n) {
-                    val v = abs(frame[i].toInt())
-                    if (v > peak) peak = v
-                    sumSq += v.toDouble() * v.toDouble()
-                }
-                val rms = sqrt(sumSq / n)
-                val now = SystemClock.elapsedRealtime()
-
-                val over = peak >= eff
-                val loud = over && peak > noise * 4.0 && !callFlag
-
-                if (callFlag) firstSet = false
-
-                if (loud && !prevOver && now - lastSpikeAt >= 60) {
-                    lastSpikeAt = now
-                    if (firstSet) {
-                        val dt = now - firstAt
-                        if (dt >= 150) {
-                            if (dt <= 700 && quietRun >= 60) {
-                                firstSet = false
-                                wakeUpJarvis("CLAP")
-                            } else {
-                                firstAt = now
-                            }
-                        }
-                    } else {
-                        firstSet = true
-                        firstAt = now
-                    }
-                }
-                prevOver = over
-
-                if (firstSet && now - firstAt > 700) firstSet = false
-
-                if (peak < quietLevel) {
-                    quietRun += frameMs
-                    if (!over) {
-                        noise = noise * 0.99 + rms * 0.01
-                        if (noise < 150.0) noise = 150.0
-                    }
-                } else {
-                    quietRun = 0
-                }
-
-                try {
-                    Thread.sleep(20)
-                } catch (e: InterruptedException) {
-                    break
-                }
+            if (isMediaOrCallActive()) {
+                lastActiveTs = now
+                if (recognizer != null) destroyRecognizer()
+            } else if (!isPausedForCommand && recognizer == null && now - lastActiveTs >= 2000L) {
+                tryStartRecognizer()
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "clap loop error", e)
-        } finally {
-            try {
-                rec.stop()
-            } catch (e: Exception) {
-            }
-            try {
-                rec.release()
-            } catch (e: Exception) {
-            }
-            if (audioRecord === rec) audioRecord = null
+            handler.postDelayed(this, 1000L)
         }
     }
 
-    private val wakeWords = listOf("jarvis", "jarvas", "jarvus", "jarves", "travis")
-
-    private fun startVoiceWake() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Log.w(TAG, "SpeechRecognizer not available on this device")
-            return
-        }
-        voiceActive = true
-        voiceErrors = 0
-        muteBeep(true)
-        mainHandler.post { listenOnce() }
-    }
-
-    private fun stopVoiceWake() {
-        voiceActive = false
-        mainHandler.removeCallbacks(restartRunnable)
-        resetRecognizer()
-        muteBeep(false)
-    }
-
-    private fun resetRecognizer() {
-        try {
-            recognizer?.cancel()
-        } catch (e: Exception) {
-        }
-        try {
-            recognizer?.destroy()
-        } catch (e: Exception) {
-        }
-        recognizer = null
-    }
-
-    private fun scheduleVoiceRestart(delayMs: Long) {
-        if (!voiceActive) return
-        mainHandler.removeCallbacks(restartRunnable)
-        mainHandler.postDelayed(restartRunnable, delayMs)
-    }
-
-    private fun buildRecognizerIntent(): Intent {
-        return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        }
-    }
-
-    private fun listenOnce() {
-        if (!voiceActive) return
-        if (isPausedForCommand) {
-            scheduleVoiceRestart(500L)
-            return
-        }
-        if (!canListenNow()) {
-            scheduleVoiceRestart(500L)
-            return
-        }
-        try {
-            val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
-                it.setRecognitionListener(recListener)
-                recognizer = it
-            }
-            graceUntil = SystemClock.elapsedRealtime() + 900L
-            r.startListening(buildRecognizerIntent())
-        } catch (e: Exception) {
-            Log.e(TAG, "listenOnce failed", e)
-            resetRecognizer()
-            voiceErrors++
-            scheduleVoiceRestart(max(RESTART_DELAY_MS, min(1000L * voiceErrors, 8000L)))
-        }
-    }
-
-    private fun checkMatches(bundle: Bundle?): Boolean {
-        val list = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return false
-        for (s in list) {
-            val text = s.lowercase()
-            for (w in wakeWords) {
-                if (text.contains(w)) {
-                    wakeUpJarvis("VOICE")
-                    try {
-                        recognizer?.cancel()
-                    } catch (e: Exception) {
-                    }
-                    scheduleVoiceRestart(COOLDOWN_MS + 500L)
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    private val recListener = object : RecognitionListener {
+    private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
-        override fun onEvent(eventType: Int, params: Bundle?) {}
-
-        override fun onPartialResults(partialResults: Bundle?) {
-            if (voiceActive && !isPausedForCommand) checkMatches(partialResults)
+        override fun onError(error: Int) {
+            destroyRecognizer()
+            scheduleRestart()
         }
 
         override fun onResults(results: Bundle?) {
-            if (!voiceActive) return
-            voiceErrors = 0
-            if (isPausedForCommand) return
-            if (!checkMatches(results)) {
-                scheduleVoiceRestart(RESTART_DELAY_MS)
-            }
-        }
-
-        override fun onError(error: Int) {
-            if (!voiceActive) return
-            if (isPausedForCommand) return
-            when (error) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                    Log.e(TAG, "Voice wake: missing microphone permission")
-                    stopVoiceWake()
-                }
-                SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    voiceErrors = 0
-      scheduleVoiceRestart(RESTART_DELAY_MS)
-                }
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
-                    resetRecognizer()
-                    scheduleVoiceRestart(RESTART_DELAY_MS)
-                }
-                else -> {
-                    voiceErrors++
-                    resetRecognizer()
-                    scheduleVoiceRestart(max(RESTART_DELAY_MS, min(1000L * voiceErrors, 8000L)))
-                }
-            }
-        }
-    }
-
-    private fun muteBeep(mute: Boolean) {
-        if (mute == beepMuted) return
-        try {
-            if (mute) {
-                notifWasMuted = audioMgr.isStreamMute(AudioManager.STREAM_NOTIFICATION)
-                systemWasMuted = audioMgr.isStreamMute(AudioManager.STREAM_SYSTEM)
-                if (!notifWasMuted) audioMgr.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
-                if (!systemWasMuted) audioMgr.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
+            if (containsWake(results)) {
+                triggerWake()
             } else {
-                if (!notifWasMuted) audioMgr.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
-                if (!systemWasMuted) audioMgr.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
+                destroyRecognizer()
+                scheduleRestart()
             }
-            beepMuted = mute
-        } catch (e: Exception) {
-            Log.w(TAG, "muteBeep failed", e)
-            beepMuted = mute
         }
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            if (containsWake(partialResults)) triggerWake()
+        }
+
+        override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
-    fun wakeUpJarvis(source: String) {
-        val now = SystemClock.elapsedRealtime()
-        synchronized(trigLock) {
-            if (now - lastTrigger < COOLDOWN_MS) return
-            lastTrigger = now
-        }
-        Log.i(TAG, "Wake triggered by $source")
-        mainHandler.post { doWake(source) }
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        createChannel()
     }
 
-    @Suppress("DEPRECATION")
-    private fun wakeScreen() {
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            val wl = pm.newWakeLock(
-                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                "Jarvis:ScreenWake"
-            )
-            wl.acquire(4000L)
-        } catch (e: Exception) {
-            Log.e(TAG, "screen wake failed", e)
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!startInForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
         }
-    }
-
-    private fun doWake(source: String) {
-        wakeScreen()
-        val launch = Intent(this, MainActivity::class.java)
-            .addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
-            )
-            .putExtra(EXTRA_TRIGGER, source)
-        var started = false
-        try {
-            startActivity(launch)
-            started = true
-        } catch (e: Exception) {
-            Log.e(TAG, "startActivity failed", e)
-        }
-        if (!started || !Settings.canDrawOverlays(this)) {
-            postFullScreenAlert(launch)
-        }
-    }
-
-    private fun postFullScreenAlert(launch: Intent) {
-        try {
-            val pi = PendingIntent.getActivity(
-                this, 7, launch,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val n = Notification.Builder(this, CH_ALERT)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Jarvis")
-                .setContentText("Tap to open Jarvis")
-                .setCategory(Notification.CATEGORY_ALARM)
-                .setFullScreenIntent(pi, true)
-                .setContentIntent(pi)
-                .setAutoCancel(true)
-                .build()
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(NOTIF_ALERT, n)
-            mainHandler.postDelayed({ nm.cancel(NOTIF_ALERT) }, 8000L)
-        } catch (e: Exception) {
-            Log.e(TAG, "full screen alert failed", e)
-        }
+        if (isRunning) return START_STICKY
+        isRunning = true
+        isPausedForCommand = false
+        lastActiveTs = 0L
+        registerPlaybackCallback()
+        startClapDetector()
+        handler.removeCallbacks(tickRunnable)
+        handler.post(tickRunnable)
+        handler.postDelayed(restartRunnable, 300L)
+        return START_STICKY
     }
 
     override fun onDestroy() {
         isRunning = false
-        isPausedForCommand = false
-        unregisterPlayback()
-        stopDetectors()
+        clapRunning = false
+        handler.removeCallbacksAndMessages(null)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val cb = playbackCallback
+            val am = audioManager
+            if (cb != null && am != null) {
+                try {
+                    am.unregisterAudioPlaybackCallback(cb)
+                } catch (e: Exception) {
+                }
+            }
+        }
+        playbackCallback = null
+        clapThread?.interrupt()
+        clapThread = null
+        destroyRecognizer()
         try {
-            cpuLock?.let { if (it.isHeld) it.release() }
+            val wl = wakeLock
+            if (wl != null && wl.isHeld) wl.release()
         } catch (e: Exception) {
         }
-        cpuLock = null
-        mainHandler.removeCallbacksAndMessages(null)
+        wakeLock = null
+        isPausedForCommand = false
         super.onDestroy()
     }
-}             
+
+    private fun hasMicPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 23) return true
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = NotificationChannel(CHANNEL_ID, "J.A.R.V.I.S. Wake Guard", NotificationManager.IMPORTANCE_LOW)
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        if (Build.VERSION.SDK_INT < 26) builder.setPriority(Notification.PRIORITY_LOW)
+        val piFlags = if (Build.VERSION.SDK_INT >= 23) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), piFlags)
+        builder.setContentTitle("J.A.R.V.I.S. Wake Guard Active")
+        builder.setContentText("Say \"Hey Jarvis\" or double-clap")
+        builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        builder.setOngoing(true)
+        builder.setContentIntent(pi)
+        return builder.build()
+    }
+
+    private fun startInForeground(): Boolean {
+        return try {
+            val n = buildNotification()
+            if (Build.VERSION.SDK_INT >= 30) {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIFICATION_ID, n)
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun isMediaOrCallActive(): Boolean {
+        val am = audioManager ?: return false
+        val mode = am.mode
+        return am.isMusicActive || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    private fun isCallActive(): Boolean {
+        val am = audioManager ?: return false
+        val mode = am.mode
+        return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    private fun isMusicPlaying(): Boolean {
+        val am = audioManager ?: return false
+        return am.isMusicActive
+    }
+
+    private fun registerPlaybackCallback() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val am = audioManager ?: return
+        if (playbackCallback != null) return
+        val cb = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+                evaluateMediaState()
+            }
+        }
+        playbackCallback = cb
+        am.registerAudioPlaybackCallback(cb, handler)
+    }
+
+    private fun evaluateMediaState() {
+        handler.removeCallbacks(restartRunnable)
+        if (isMediaOrCallActive()) {
+            lastActiveTs = SystemClock.elapsedRealtime()
+            destroyRecognizer()
+        } else {
+            handler.postDelayed(restartRunnable, 2000L)
+        }
+    }
+
+    private fun scheduleRestart() {
+        handler.removeCallbacks(restartRunnable)
+        handler.postDelayed(restartRunnable, 1200L)
+    }
+
+    private fun tryStartRecognizer() {
+        if (!isRunning || isPausedForCommand || recognizer != null) return
+        if (!hasMicPermission()) return
+        if (isMediaOrCallActive()) {
+            lastActiveTs = SystemClock.elapsedRealtime()
+            return
+        }
+        if (SystemClock.elapsedRealtime() - lastActiveTs < 2000L) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        try {
+            val r = SpeechRecognizer.createSpeechRecognizer(this)
+            r.setRecognitionListener(listener)
+            recognizer = r
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            r.startListening(intent)
+        } catch (e: Exception) {
+            destroyRecognizer()
+            scheduleRestart()
+        }
+    }
+
+    private fun destroyRecognizer() {
+        val r = recognizer
+        recognizer = null
+        if (r != null) {
+            try {
+                r.cancel()
+            } catch (e: Exception) {
+            }
+            try {
+                r.destroy()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun containsWake(bundle: Bundle?): Boolean {
+        val list = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return false
+        for (s in list) {
+            val t = s.lowercase()
+            if (t.contains("hey jarvis") || t.contains("jarvis")) return true
+        }
+        return false
+    }
+
+    private fun triggerWake() {
+        synchronized(this) {
+            if (isPausedForCommand) return
+            isPausedForCommand = true
+        }
+        wakeTriggeredAt = SystemClock.elapsedRealtime()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            performHandoff()
+        } else {
+            handler.post { performHandoff() }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun performHandoff() {
+        handler.removeCallbacks(restartRunnable)
+        destroyRecognizer()
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wl = pm.newWakeLock(
+                PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                "jarvis:wakehandoff"
+            )
+            wl.setReferenceCounted(false)
+            wl.acquire(3000L)
+            wakeLock = wl
+        } catch (e: Exception) {
+        }
+        try {
+            val i = Intent(this, MainActivity::class.java)
+            i.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            )
+            i.putExtra("WAKE_TRIGGER", true)
+            startActivity(i)
+        } catch (e: Exception) {
+            isPausedForCommand = false
+        }
+    }
+
+    private fun startClapDetector() {
+        if (clapThread != null || !hasMicPermission()) return
+        val minBuf = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (minBuf <= 0) return
+        val record: AudioRecord = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minBuf * 2, 8192)
+            )
+        } catch (e: Exception) {
+            return
+        }
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            record.release()
+            return
+        }
+        clapRunning = true
+        val t = Thread { runClapLoop(record) }
+        t.name = "jarvis-clap"
+        clapThread = t
+        t.start()
+    }
+
+    private fun runClapLoop(record: AudioRecord) {
+        val buffer = ShortArray(1024)
+        var recording = false
+        var lastClapAt = 0L
+        try {
+            while (clapRunning) {
+                val blocked = isPausedForCommand || isCallActive()
+                if (blocked) {
+                    if (recording) {
+                        try {
+                            record.stop()
+                        } catch (e: Exception) {
+                        }
+                        recording = false
+                    }
+                    lastClapAt = 0L
+                    Thread.sleep(50)
+                    continue
+                }
+                if (!recording) {
+                    try {
+                        record.startRecording()
+                        recording = true
+                    } catch (e: Exception) {
+                        Thread.sleep(200)
+                        continue
+                    }
+                }
+                val n = record.read(buffer, 0, buffer.size)
+                if (n > 0) {
+                    var peak = 0
+                    var sum = 0L
+                    for (i in 0 until n) {
+                        val v = abs(buffer[i].toInt())
+                        sum += v
+                        if (v > peak) peak = v
+                    }
+                    val avg = sum / n
+                    val threshold = if (isMusicPlaying()) 20000 else 9000
+                    if (peak > threshold && peak > avg * 5) {
+                        val now = SystemClock.elapsedRealtime()
+                        val gap = now - lastClapAt
+                        if (lastClapAt != 0L && gap in 150L..750L) {
+                            lastClapAt = 0L
+                            triggerWake()
+                        } else if (lastClapAt == 0L || gap > 150L) {
+                            lastClapAt = now
+                        }
+                    }
+                }
+                Thread.sleep(20)
+            }
+        } catch (e: InterruptedException) {
+        } catch (e: Exception) {
+        } finally {
+            try {
+                record.stop()
+            } catch (e: Exception) {
+            }
+            try {
+                record.release()
+            } catch (e: Exception) {
+            }
+        }
+    }
+}
