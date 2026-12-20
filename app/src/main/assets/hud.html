@@ -11,73 +11,71 @@ input{-webkit-user-select:text;user-select:text}
 #hud{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;background:#05080d}
 #top{height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #0a3a44;background:#080d14}
 .brand{font-size:17px;font-weight:bold;letter-spacing:7px}
-.brand small{font-size:10px;letter-spacing:3px;color:#5f97a3;margin-left:12px;font-weight:normal}
-.pills{display:flex;gap:10px}
+.right{display:flex;align-items:center;gap:10px}
 .pill{border:1px solid #00f0ff;border-radius:2px;padding:8px 14px;font-family:inherit;font-size:12px;letter-spacing:2px;background:#07131a;color:#00f0ff;cursor:pointer}
 .pill.on{background:#00323a;border-color:#00f0ff;color:#00f0ff}
 .pill.off{background:#0a0f15;border-color:#4a5a66;color:#7e909e}
-#main{flex:1;display:flex;align-items:center;justify-content:space-between;padding:0 20px;min-height:0}
-.side{width:21%;display:flex;flex-direction:column;gap:14px}
-.stat{border-left:2px solid #00f0ff;padding:6px 10px;background:#08111a}
-.stat b{display:block;font-size:10px;font-weight:normal;letter-spacing:2px;color:#6fa8b3}
-.stat span{display:block;font-size:19px;margin-top:2px;color:#d8fbff}
-.bar{height:4px;background:#0c2229;margin-top:7px;overflow:hidden}
-.bar i{display:block;width:100%;height:100%;background:#00f0ff;transform-origin:left center;transform:scaleX(0.5);will-change:transform}
-#stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
-#reactor{position:relative;width:min(50vh,40vw);height:min(50vh,40vw);cursor:pointer}
-.ring,.core,.ripple,.spin{position:absolute;will-change:transform}
-.ring,.core{top:0;left:0;width:100%;height:100%}
-.spin{top:0;left:0;width:100%;height:100%}
+#gear{width:36px;height:36px;border:1px solid #0f4a56;border-radius:2px;background:#07131a;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#gear svg{width:22px;height:22px;display:block}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#reactor{position:relative;width:min(38vh,38vw);height:min(38vh,38vw);cursor:pointer;flex:0 0 auto}
+.ring,.ripple,.spin,.core{position:absolute;will-change:transform}
+.ring{top:0;left:0;width:100%;height:100%}
+.spin,.core{top:0;left:0;width:100%;height:100%}
 .ring svg,.core svg{display:block;width:100%;height:100%}
 .r1 .spin{animation:spinCW 26s linear infinite}
 .r2 .spin{animation:spinCCW 18s linear infinite}
 .r3 .spin{animation:spinCW 11s linear infinite}
 .core{animation:breathe 3.4s ease-in-out infinite}
 .ripple{top:20%;left:20%;width:60%;height:60%;border:2px solid #00f0ff;border-radius:50%;opacity:0}
-#slot{position:relative;width:min(80vw,560px);height:70px;margin-top:14px;text-align:center}
-.boot,#listenTxt{position:absolute;top:0;left:0;width:100%}
-.boot div{font-size:12px;letter-spacing:2px;line-height:20px;color:#6fd6e0}
-.boot div:last-child{color:#00f0ff;font-size:13px}
-#listenTxt{font-size:22px;letter-spacing:6px;line-height:40px;opacity:0;color:#e8ffff}
-#transcript{margin-top:4px;min-height:20px;max-width:80%;font-size:13px;color:#8fbac2;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#label{position:relative;width:min(80vw,520px);height:34px;margin-top:16px;text-align:center;flex:0 0 auto}
+#idleTxt,#listenTxt{position:absolute;top:0;left:0;width:100%;line-height:34px}
+#idleTxt{font-size:12px;letter-spacing:4px;color:#5f97a3;opacity:1}
+#listenTxt{font-size:20px;letter-spacing:6px;color:#e8ffff;opacity:0}
+#transcript{margin-top:2px;min-height:18px;max-width:80%;font-size:13px;color:#8fbac2;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 0 auto}
+#card{display:none;flex:0 0 auto;margin:0 18px 8px 18px;border:1px solid #0f4a56;background:#08111a}
+#cardHead{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:11px;letter-spacing:3px;color:#6fa8b3;border-bottom:1px solid #0a3a44;cursor:pointer}
+#cardBody{max-height:26vh;overflow-y:auto;padding:10px 12px;-webkit-user-select:text;user-select:text}
+#card.collapsed #cardBody{display:none}
+#qTxt{font-size:12px;color:#5f97a3;margin-bottom:6px;letter-spacing:1px}
+#aTxt{font-size:16px;line-height:1.45;color:#d8fbff}
 #bar{flex:0 0 auto;display:flex;gap:10px;align-items:center;padding:10px 18px;border-top:1px solid #0a3a44;background:#080d14}
 #cmd{flex:1;min-width:0;background:#050a10;border:1px solid #0f4a56;border-radius:2px;color:#cfeff3;padding:11px 12px;font-family:inherit;font-size:15px;outline:none}
 #cmd::placeholder{color:#4d7580}
 #send{border:1px solid #00f0ff;background:#00323a;color:#00f0ff;padding:11px 20px;font-family:inherit;font-size:13px;letter-spacing:3px;border-radius:2px;cursor:pointer}
-#eng{min-width:120px;text-align:center}
+#cfg{display:none;position:fixed;top:60px;right:12px;width:min(92vw,380px);background:#080d14;border:1px solid #00f0ff;padding:14px;z-index:200}
+#cfg h3{font-size:12px;letter-spacing:3px;color:#00f0ff;margin-bottom:10px;font-weight:normal}
+#keyIn{width:100%;background:#050a10;border:1px solid #0f4a56;border-radius:2px;color:#cfeff3;padding:10px;font-family:inherit;font-size:14px;outline:none}
+#keyStat{margin:10px 0;font-size:11px;letter-spacing:1px;color:#6fa8b3}
+.cfgRow{display:flex;gap:8px}
+.cfgRow button{flex:1;border:1px solid #00f0ff;background:#00323a;color:#00f0ff;padding:9px 0;font-family:inherit;font-size:12px;letter-spacing:2px;border-radius:2px;cursor:pointer}
+.cfgRow button.dim{background:#0a0f15;border-color:#4a5a66;color:#7e909e}
 .shutter{position:fixed;left:0;width:100%;height:50.5%;z-index:100;pointer-events:none;will-change:transform;background-color:#0b1118;background-image:repeating-linear-gradient(90deg,transparent 0,transparent 118px,rgba(0,240,255,0.14) 118px,rgba(0,240,255,0.14) 120px),linear-gradient(180deg,#0c141c,#141f2a 55%,#080c11)}
 .shutter.top{top:0;border-bottom:3px solid #00f0ff;transform:translateY(0)}
 .shutter.bottom{bottom:0;border-top:3px solid #00f0ff;transform:translateY(0)}
 .scan{position:fixed;top:0;left:0;width:3px;height:100%;background:#00f0ff;opacity:0;pointer-events:none;z-index:90;will-change:transform,opacity}
-.scan::before{content:"";position:absolute;top:0;right:3px;width:150px;height:100%;background:linear-gradient(90deg,rgba(0,240,255,0),rgba(0,240,255,0.2))}
-.pre #reactor,.pre .boot{opacity:0}
-.booted .shutter.top{transform:translateY(-101%)}
-.booted .shutter.bottom{transform:translateY(101%)}
-.waking .shutter.top{animation:shTop 450ms cubic-bezier(.3,.7,.2,1) 120ms both}
-.waking .shutter.bottom{animation:shBot 450ms cubic-bezier(.3,.7,.2,1) 120ms both}
-.waking .r1{animation:burstA 650ms cubic-bezier(.2,.9,.2,1) 300ms both}
-.waking .r2{animation:burstB 650ms cubic-bezier(.2,.9,.2,1) 380ms both}
-.waking .r3{animation:burstC 650ms cubic-bezier(.2,.9,.2,1) 460ms both}
-.waking .core{animation:coreIn 500ms cubic-bezier(.2,.9,.2,1) 640ms both}
-.waking .scan{animation:scanSweep 650ms linear 520ms both}
-.waking .boot div{opacity:0}
-.waking .boot div:nth-child(1){animation:fadeIn 180ms linear 700ms both}
-.waking .boot div:nth-child(2){animation:fadeIn 180ms linear 900ms both}
-.waking .boot div:nth-child(3){animation:fadeIn 180ms linear 1100ms both}
-.booted .boot div{opacity:1}
+.scan::before{content:"";position:absolute;top:0;right:3px;width:140px;height:100%;background:linear-gradient(90deg,rgba(0,240,255,0),rgba(0,240,255,0.2))}
+.pre .ring{opacity:0}
+.done .shutter,.done .scan{display:none}
+.launch .shutter.top{animation:shTop 380ms cubic-bezier(.3,.7,.2,1) both}
+.launch .shutter.bottom{animation:shBot 380ms cubic-bezier(.3,.7,.2,1) both}
+.launch .r1{animation:burstA 400ms cubic-bezier(.2,.9,.2,1) 100ms both}
+.launch .r2{animation:burstB 400ms cubic-bezier(.2,.9,.2,1) 150ms both}
+.launch .r3{animation:burstC 400ms cubic-bezier(.2,.9,.2,1) 200ms both}
+.launch .rc{animation:coreIn 300ms cubic-bezier(.2,.9,.2,1) 300ms both}
+.launch .scan{animation:scanSweep 280ms linear 420ms both}
 body.listening .core{animation:lpulse 0.62s cubic-bezier(.2,.9,.3,1) infinite}
 body.listening .ripple{animation:ripple 1.24s ease-out infinite}
 body.listening .ripple.b{animation-delay:0.62s}
-body.listening .boot{opacity:0}
+body.listening #idleTxt{opacity:0}
 body.listening #listenTxt{opacity:1}
 @keyframes shTop{from{transform:translateY(0)}to{transform:translateY(-101%)}}
 @keyframes shBot{from{transform:translateY(0)}to{transform:translateY(101%)}}
-@keyframes burstA{from{transform:scale(0.15) rotate(180deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
-@keyframes burstB{from{transform:scale(0.15) rotate(-220deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
-@keyframes burstC{from{transform:scale(0.15) rotate(260deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes burstA{from{transform:scale(0.15) rotate(120deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes burstB{from{transform:scale(0.15) rotate(-140deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes burstC{from{transform:scale(0.15) rotate(160deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
 @keyframes coreIn{from{transform:scale(0.15);opacity:0}to{transform:scale(1);opacity:1}}
-@keyframes scanSweep{0%{transform:translateX(-160px);opacity:1}92%{opacity:1}100%{transform:translateX(100vw);opacity:0}}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes scanSweep{0%{transform:translateX(-160px);opacity:1}90%{opacity:1}100%{transform:translateX(100vw);opacity:0}}
 @keyframes spinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes spinCCW{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
 @keyframes breathe{0%,100%{transform:scale(1);opacity:0.92}50%{transform:scale(1.035);opacity:1}}
@@ -88,47 +86,48 @@ body.listening #listenTxt{opacity:1}
 <body class="pre">
 <div id="hud">
   <div id="top">
-    <div class="brand">J.A.R.V.I.S.<small>MARK IV // V4</small></div>
-    <div class="pills">
+    <div class="brand">J.A.R.V.I.S.</div>
+    <div class="right">
       <button class="pill off" id="pillWake">WAKE GUARD: OFF</button>
       <button class="pill off" id="pillApp">APP CONTROL: OFF</button>
+      <button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#00f0ff" stroke-width="3" stroke-dasharray="3.1 2.4"/><circle cx="12" cy="12" r="6" fill="none" stroke="#00f0ff" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#00f0ff"/></svg></button>
     </div>
   </div>
-  <div id="main">
-    <div class="side">
-      <div class="stat"><b>POWER CELL</b><span id="bat">--%</span><div class="bar"><i id="batBar"></i></div></div>
-      <div class="stat"><b>INSTALLED APPS</b><span id="apps">--</span></div>
-      <div class="stat"><b>LOCAL TIME</b><span id="clock">--:--:--</span></div>
+  <div id="stage">
+    <div id="reactor">
+      <div class="ripple a"></div>
+      <div class="ripple b"></div>
+      <div class="ring r1"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" fill="none" stroke="#00f0ff" stroke-width="5" stroke-dasharray="42 14"/><circle cx="100" cy="100" r="88" fill="none" stroke="#0a7f8a" stroke-width="1.5" stroke-dasharray="2 5"/></svg></div></div>
+      <div class="ring r2"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="76" fill="none" stroke="#00c8dc" stroke-width="9" stroke-dasharray="60 18 22 18" opacity="0.85"/><circle cx="100" cy="100" r="69" fill="none" stroke="#0a7f8a" stroke-width="1.5" stroke-dasharray="6 4"/></svg></div></div>
+      <div class="ring r3"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="58" fill="none" stroke="#00f0ff" stroke-width="4" stroke-dasharray="20 9"/></svg></div></div>
+      <div class="ring rc"><div class="core"><svg viewBox="0 0 200 200"><defs><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e8ffff"/><stop offset="35%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#04323a"/></radialGradient></defs><circle cx="100" cy="100" r="42" fill="url(#cg)"/><polygon points="100,66 129,83 129,117 100,134 71,117 71,83" fill="none" stroke="#e8ffff" stroke-width="2"/><circle cx="100" cy="100" r="13" fill="#ffffff" opacity="0.9"/></svg></div></div>
     </div>
-    <div id="stage">
-      <div id="reactor">
-        <div class="ripple a"></div>
-        <div class="ripple b"></div>
-        <div class="ring r1"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" fill="none" stroke="#00f0ff" stroke-width="5" stroke-dasharray="42 14"/><circle cx="100" cy="100" r="88" fill="none" stroke="#0a7f8a" stroke-width="1.5" stroke-dasharray="2 5"/></svg></div></div>
-        <div class="ring r2"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="76" fill="none" stroke="#00c8dc" stroke-width="9" stroke-dasharray="60 18 22 18" opacity="0.85"/><circle cx="100" cy="100" r="69" fill="none" stroke="#0a7f8a" stroke-width="1.5" stroke-dasharray="6 4"/></svg></div></div>
-        <div class="ring r3"><div class="spin"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="58" fill="none" stroke="#00f0ff" stroke-width="4" stroke-dasharray="20 9"/></svg></div></div>
-        <div class="core"><svg viewBox="0 0 200 200"><defs><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e8ffff"/><stop offset="35%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#04323a"/></radialGradient></defs><circle cx="100" cy="100" r="42" fill="url(#cg)"/><polygon points="100,66 129,83 129,117 100,134 71,117 71,83" fill="none" stroke="#e8ffff" stroke-width="2"/><circle cx="100" cy="100" r="13" fill="#ffffff" opacity="0.9"/></svg></div>
-      </div>
-      <div id="slot">
-        <div class="boot">
-          <div>&gt; MECH SHUTTERS: OPEN</div>
-          <div>&gt; ARC REACTOR: LOCKED</div>
-          <div>SYS: ONLINE // VOICE LINK ACTIVE</div>
-        </div>
-        <div id="listenTxt">LISTENING...</div>
-      </div>
-      <div id="transcript"></div>
+    <div id="label">
+      <div id="idleTxt">SAY &quot;HEY JARVIS&quot; OR TAP THE REACTOR</div>
+      <div id="listenTxt">LISTENING...</div>
     </div>
-    <div class="side">
-      <div class="stat"><b>AI BRAIN</b><span id="aiTxt">PERPLEXITY</span></div>
-      <div class="stat"><b>WAKE GUARD</b><span id="wakeTxt">OFFLINE</span></div>
-      <div class="stat"><b>APP CONTROL</b><span id="appTxt">OFFLINE</span></div>
+    <div id="transcript"></div>
+  </div>
+  <div id="card" class="collapsed">
+    <div id="cardHead"><span>RESPONSE</span><span id="chev">SHOW</span></div>
+    <div id="cardBody">
+      <div id="qTxt"></div>
+      <div id="aTxt"></div>
     </div>
   </div>
   <div id="bar">
     <input id="cmd" type="text" placeholder="Type a command or question for J.A.R.V.I.S." autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="send">SEND</button>
-    <button class="pill on" id="eng">PERPLEXITY</button>
+  </div>
+</div>
+<div id="cfg">
+  <h3>PERPLEXITY API KEY</h3>
+  <input id="keyIn" type="password" placeholder="pplx-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div id="keyStat">NO KEY // FREE SEARCH MODE</div>
+  <div class="cfgRow">
+    <button id="keySave">SAVE</button>
+    <button id="keyClear" class="dim">CLEAR</button>
+    <button id="keyClose" class="dim">CLOSE</button>
   </div>
 </div>
 <div class="shutter top"></div>
@@ -137,12 +136,9 @@ body.listening #listenTxt{opacity:1}
 <script>
 (function () {
   var last = {};
-  var wakeTimer = null;
+  var launchTimer = null;
   function $(id) { return document.getElementById(id); }
   function J() { return (typeof JarvisAndroid !== 'undefined') ? JarvisAndroid : null; }
-  function setText(id, v) {
-    if (last[id] !== v) { last[id] = v; $(id).textContent = v; }
-  }
   function setPill(id, label, on) {
     var t = label + ': ' + (on ? 'ON' : 'OFF');
     if (last[id] !== t) {
@@ -152,46 +148,32 @@ body.listening #listenTxt{opacity:1}
       el.className = 'pill ' + (on ? 'on' : 'off');
     }
   }
+  function updateKeyStatus() {
+    var a = J();
+    var has = false;
+    try { has = a ? a.hasPerplexityKey() : false; } catch (e) {}
+    $('keyStat').textContent = has ? 'KEY SAVED // PERPLEXITY SONAR ACTIVE' : 'NO KEY // FREE SEARCH MODE';
+  }
   function refresh() {
-    var d = new Date();
-    var hh = ('0' + d.getHours()).slice(-2);
-    var mm = ('0' + d.getMinutes()).slice(-2);
-    var ss = ('0' + d.getSeconds()).slice(-2);
-    setText('clock', hh + ':' + mm + ':' + ss);
     var a = J();
     if (!a) return;
     try {
-      var wake = a.isWakeGuardRunning();
-      var app = a.isAccessibilityEnabled();
-      var bat = a.getBatteryLevel();
-      var apps = a.getInstalledAppCount();
-      var eng = String(a.getAiEngine()).toUpperCase();
-      setPill('pillWake', 'WAKE GUARD', wake);
-      setPill('pillApp', 'APP CONTROL', app);
-      setText('wakeTxt', wake ? 'ONLINE' : 'OFFLINE');
-      setText('appTxt', app ? 'ONLINE' : 'OFFLINE');
-      setText('bat', bat >= 0 ? bat + '%' : '--%');
-      if (last.batv !== bat) {
-        last.batv = bat;
-        $('batBar').style.transform = 'scaleX(' + (bat >= 0 ? bat / 100 : 0) + ')';
-      }
-      setText('apps', String(apps));
-      setText('aiTxt', eng);
-      setText('eng', eng);
+      setPill('pillWake', 'WAKE GUARD', a.isWakeGuardRunning());
+      setPill('pillApp', 'APP CONTROL', a.isAccessibilityEnabled());
     } catch (e) {}
   }
   window.triggerWakeAnimation = function () {
     var b = document.body;
-    b.classList.remove('booted');
-    b.classList.remove('waking');
+    clearTimeout(launchTimer);
     b.classList.remove('pre');
+    b.classList.remove('done');
+    b.classList.remove('launch');
     void b.offsetWidth;
-    b.classList.add('waking');
-    clearTimeout(wakeTimer);
-    wakeTimer = setTimeout(function () {
-      b.classList.remove('waking');
-      b.classList.add('booted');
-    }, 1700);
+    b.classList.add('launch');
+    launchTimer = setTimeout(function () {
+      b.classList.remove('launch');
+      b.classList.add('done');
+    }, 700);
   };
   window.setListeningState = function (active) {
     if (active) { document.body.classList.add('listening'); }
@@ -200,6 +182,20 @@ body.listening #listenTxt{opacity:1}
   window.showTranscript = function (text) {
     $('transcript').textContent = text ? '> ' + text : '';
   };
+  window.showAiAnswer = function (question, answer) {
+    $('qTxt').textContent = '> ' + (question || '');
+    $('aTxt').textContent = answer || '';
+    var card = $('card');
+    card.style.display = 'block';
+    card.classList.remove('collapsed');
+    $('chev').textContent = 'HIDE';
+    $('cardBody').scrollTop = 0;
+  };
+  $('cardHead').addEventListener('click', function () {
+    var card = $('card');
+    var collapsed = card.classList.toggle('collapsed');
+    $('chev').textContent = collapsed ? 'SHOW' : 'HIDE';
+  });
   function send() {
     var input = $('cmd');
     var v = input.value.trim();
@@ -227,12 +223,26 @@ body.listening #listenTxt{opacity:1}
     var a = J();
     if (a) a.openAccessibilitySettings();
   });
-  $('eng').addEventListener('click', function () {
+  $('gear').addEventListener('click', function () {
+    var c = $('cfg');
+    c.style.display = (c.style.display === 'block') ? 'none' : 'block';
+    updateKeyStatus();
+  });
+  $('keySave').addEventListener('click', function () {
     var a = J();
-    if (!a) return;
-    var cur = String(a.getAiEngine()).toLowerCase();
-    a.setAiEngine(cur === 'perplexity' ? 'chatgpt' : 'perplexity');
-    refresh();
+    var v = $('keyIn').value.trim();
+    if (a && v) { a.setPerplexityKey(v); }
+    $('keyIn').value = '';
+    updateKeyStatus();
+  });
+  $('keyClear').addEventListener('click', function () {
+    var a = J();
+    if (a) a.setPerplexityKey('');
+    $('keyIn').value = '';
+    updateKeyStatus();
+  });
+  $('keyClose').addEventListener('click', function () {
+    $('cfg').style.display = 'none';
   });
   window.triggerWakeAnimation();
   refresh();
